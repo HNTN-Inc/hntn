@@ -64,3 +64,18 @@ begin
   assert (select identity_hashes->>'email_sha256' from sigmere.visitors where id = 'vis_one_aaaa') = 'e1', 'hash stored';
 end $$;
 select 'Ingest tests passed' as result;
+-- Network benchmarks: 4 sites → nothing; 5 sites → a row with n = 5
+do $$
+declare ws uuid; s uuid; i int; j int;
+begin
+  insert into sigmere.workspaces (name, kind) values ('Bench', 'business') returning id into ws;
+  for i in 1..5 loop
+    insert into sigmere.sites (workspace_id, domain, industry, region, country, status) values (ws, 'b' || i || '.ca', 'plumbing', 'ON', 'CA', 'live') returning id into s;
+    insert into sigmere.sessions (site_id, id, visitor_id, started_at) select s, 'sess' || g, 'v' || g, now() - interval '1 day' from generate_series(1, 100) g;
+    for j in 1..i loop insert into sigmere.leads (site_id, kind, ts) values (s, 'form', now() - interval '1 day'); end loop;
+    perform sigmere.compute_network_benchmarks();
+    assert (select count(*) from sigmere.benchmarks where source = 'sigmere_network') = case when i < 5 then 0 else 2 end, 'network rows at ' || i;
+  end loop;
+  assert (select p50 from sigmere.benchmarks where source = 'sigmere_network' and geo_level = 'region') = 0.03, 'median rate';
+end $$;
+select 'Network benchmark tests passed' as result;

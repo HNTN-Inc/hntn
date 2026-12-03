@@ -5,8 +5,8 @@ One PR per phase, in order. Each gets a preview, a gap list, and John's OK befor
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Foundations: monorepo, brand kit + tokens, schema `sigmere` + RLS, auth, error logging, Vercel projects + domains | Merged |
-| 1 | Tag + ingest | **In review** |
-| 2 | Onboarding, auto-detect, benchmarks v1 | |
+| 1 | Tag + ingest | Merged |
+| 2 | Onboarding, auto-detect, benchmarks v1 | **In review** |
 | 3 | Overview, Leads, Sources, Website, Tracking, tracking check, alerts | |
 | 4 | Google Ads + money loop, GHL outcomes, owner outcome emails | |
 | 5 | Journeys, Map, Leaks, Needs you, Insights, Ask | |
@@ -32,3 +32,12 @@ One PR per phase, in order. Each gets a preview, a gap list, and John's OK befor
 - **Writes:** `/c` (Node) validates key + origin, drops bots, classifies the source and calls `sigmere.ingest(jsonb)` (service role only): events, visitor, session, one source + touch per session, leads with 24 h dedupe, "repeated" spam (4th form in an hour), cross-device merge on the same email/phone hash.
 - **Test leads:** add `?sg_test=1` to any page address; leads in that browser session are marked test.
 - **Install page** (`/{site}/install`): the snippet, tag status, and a live feed of the last 24 h of activity and leads with their source. Phase 2 onboarding builds on it.
+
+## Phase 2 decisions
+- **Start flow:** `/start` (website) → `/start/{site}/install` (the line, platform guides incl. GTM, "Email this to my developer" as a plain mailto, live "Waiting for your tag…") → `/start/{site}/business` → `/start/{site}/connect` → Overview. Until setup is finished, `/` sends you back to it.
+- **The business read starts as soon as the site is added** (while the owner installs the tag), not on the first heartbeat: the answers are ready by step 2. "Read my site again" re-runs it. Owner corrections ("Not right?") are kept across re-reads.
+- **Reader:** homepage + up to 15 internal pages (services/contact/about/booking first), plain HTTP, own domain only, public IPs only, 1.5 MB and 8 s per page. Reads schema.org, call buttons, page text, scripts. Industry: Google category → schema.org type → words on the site; when two industries are close it says nothing instead of guessing. Claude refinement is added once `ANTHROPIC_API_KEY` is set.
+- **Google Business Profile + competitors** use the Places API only when `GOOGLE_PLACES_API_KEY` is set (paid Google service: John's approval). Competitor counts are saved as shared city-level benchmarks.
+- **Benchmarks:** ranges (p25–p75) with source + date, most local first (FSA → city → province → Canada). Imports are validated CSVs (`parseBenchmarkCsv`); bad rows are reported, never guessed. Network rates are computed nightly and only for groups of 5+ businesses.
+- **Tracking score shows "—"** until the full tracking check (Phase 3). Problems the read can already see (duplicate tags, bookings finishing off-site) are listed.
+- **Value of a new client:** real (CRM) > owner's number ("est. · your value") > local estimate ("est. · typical …"). Only real values, or estimates the owner approves, can ever be sent to ad platforms.
