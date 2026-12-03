@@ -6,8 +6,8 @@ One PR per phase, in order. Each gets a preview, a gap list, and John's OK befor
 |---|---|---|
 | 0 | Foundations: monorepo, brand kit + tokens, schema `sigmere` + RLS, auth, error logging, Vercel projects + domains | Merged |
 | 1 | Tag + ingest | Merged |
-| 2 | Onboarding, auto-detect, benchmarks v1 | **In review** |
-| 3 | Overview, Leads, Sources, Website, Tracking, tracking check, alerts | |
+| 2 | Onboarding, auto-detect, benchmarks v1 | Merged |
+| 3 | Overview, Leads, Sources, Website, Tracking, tracking check, alerts | In review |
 | 4 | Google Ads + money loop, GHL outcomes, owner outcome emails | |
 | 5 | Journeys, Map, Leaks, Needs you, Insights, Ask | |
 | 6 | Fixes, A/B tests, AI actions, Autopilot, scorecards | |
@@ -48,3 +48,12 @@ One PR per phase, in order. Each gets a preview, a gap list, and John's OK befor
 - Rows without a data date are skipped (28 in the Explorer sheet), never guessed.
 - Not loaded: StatCan business counts (by metro area, not "nearby"; Google Places covers competitors).
 - Data files are not committed: this repo is public.
+
+## Phase 3 decisions (Overview, Leads, Sources, Website, Tracking, alerts)
+- Numbers come from SQL report functions (`report_overview`, `report_sources`, `report_website`, `check_stats`, `tag_activity`) that run as the signed-in user (security invoker), so RLS decides what each person sees. Counted leads = not spam, not test, not duplicate; booked = booked/showed/won.
+- Booked and won show "—" (not 0) until at least one outcome is recorded. Owner "Won $" = real revenue; estimates show "~ est." with their label and are never added to real revenue.
+- Cost per lead / per booked job use spend the owner types in Settings (pro-rated by day) until ad accounts connect in Phase 4. Missing spend shows "—" with how to unlock it.
+- Tracking check v1 reads the site's HTML (same crawler as onboarding, read-only) plus what the tag has seen. Checks that need a real browser or Google Ads are "not checked yet" and don't count toward the score.
+- "Send test lead" posts a marked test form through the real collect endpoint, waits for it to land, then removes the test visit (the lead stays as is_test proof, never counted).
+- Alerts run hourly (`compute_alerts`): tag silent, leads down vs 4-week normal, spending with no leads, forms started but never sent, cost per booked job up 25%+; "tag removed" opens from the tracking check. In-app only until RESEND_API_KEY exists.
+- Known gaps: headless phone/desktop check (needs CHECKER_SERVICE_URL), broken links, Google Ads/CRM legs of the test lead, truth gap and keywords (Phase 4), custom date ranges, alert emails, "Needs you" page and money ranking (Phase 5).

@@ -9,3 +9,5 @@ export * from "./ingest.ts";
 export * from "./detect.ts";
 export * from "./industry.ts";
 export * from "./benchmarks.ts";
+export * from "./check.ts";
+export * from "./report.ts";

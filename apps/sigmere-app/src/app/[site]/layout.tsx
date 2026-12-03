@@ -1,8 +1,11 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { isDemoMode } from "@hntn/core";
+import { industryByKey } from "@hntn/sigmere";
 import { ExamplePill, Logo, StatusDot } from "@hntn/sigmere-ui";
 import { mySites } from "@/lib/sites";
 import { SideNav } from "@/components/SideNav";
+import { SiteSwitcher, TopControls } from "@/components/TopControls";
 
 export const dynamic = "force-dynamic";
 
@@ -25,10 +28,7 @@ export default async function SiteLayout({ children, params }: { children: React
       <aside className="hidden border-r border-sg-line bg-sg-surface lg:flex lg:flex-col">
         <div className="p-5"><Logo height={24} /></div>
         <div className="px-3">
-          <label htmlFor="site-switch" className="sr-only">Site</label>
-          <select id="site-switch" defaultValue={site.id} className="min-h-11 w-full rounded-control border border-sg-line bg-sg-surface px-3 text-sm" disabled={sites.length < 2}>
-            {sites.map((s) => <option key={s.id} value={s.id}>{s.domain}</option>)}
-          </select>
+          <SiteSwitcher sites={sites.map((s) => ({ id: s.id, domain: s.domain }))} current={site.id} />
         </div>
         <SideNav siteId={site.id} />
         <a href={`/${site.id}/install`} className="mt-auto block border-t border-sg-line-soft p-4 hover:bg-sg-line-soft"><StatusDot tone={tag.tone} label={tag.label} /></a>
@@ -37,9 +37,12 @@ export default async function SiteLayout({ children, params }: { children: React
         <header className="flex flex-wrap items-center gap-3 border-b border-sg-line bg-sg-surface px-4 py-3 lg:px-8">
           <div className="min-w-0">
             <div className="truncate font-semibold">{site.domain}</div>
-            <div className="text-sm text-sg-muted">{[site.industry ?? "Industry not detected yet", site.city].filter(Boolean).join(" · ")}</div>
+            <div className="text-sm text-sg-muted">
+              {[site.industry ? (industryByKey(site.industry)?.label ?? site.industry) : "Business type not set", site.city].filter(Boolean).join(" · ")}
+            </div>
           </div>
           {isDemoMode() && <ExamplePill />}
+          <Suspense><TopControls /></Suspense>
           <form action="/auth/signout" method="post" className="ml-auto">
             <button className="min-h-11 px-3 text-sm text-sg-ink-2 underline-offset-4 hover:underline">Sign out</button>
           </form>

@@ -1,0 +1,46 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { supabaseServer } from "@hntn/core/supabase/server";
+import { SPEND_PLATFORMS } from "@hntn/sigmere";
+
+export interface FormState {
+  ok: boolean | null;
+  message: string;
+}
+
+/** Monthly ad spend typed in by the owner (used until ad accounts are connected). */
+export async function saveSpend(siteId: string, _prev: FormState, form: FormData): Promise<FormState> {
+  const month = String(form.get("month") ?? "");
+  if (!/^\d{4}-\d{2}-01$/.test(month)) return { ok: false, message: "Pick a month." };
+  const db = await supabaseServer();
+  const { data: auth } = await db.auth.getUser();
+  const rows: { site_id: string; month: string; platform: string; amount_cents: number; entered_by: string | null }[] = [];
+  for (const p of SPEND_PLATFORMS) {
+    const raw = String(form.get(p.key) ?? "").replace(/[$,\s]/g, "");
+    if (raw === "") continue; // empty = leave as it was
+    const v = Number(raw);
+    if (!Number.isFinite(v) || v < 0 || v > 10_000_000) return { ok: false, message: `${p.label}: enter dollars, like 1500.` };
+    rows.push({ site_id: siteId, month, platform: p.key, amount_cents: Math.round(v * 100), entered_by: auth.user?.id ?? null });
+  }
+  if (rows.length) {
+    const { error } = await db.from("manual_spend").upsert(rows, { onConflict: "site_id,month,platform" });
+    if (error) return { ok: false, message: "Couldn't save. You may not have edit access." };
+  }
+  revalidatePath(`/${siteId}`, "layout");
+  return { ok: true, message: "Saved. Cost per lead and per booked job now use it." };
+}
+
+/** Other domains the business owns (booking tool, second site): visits that cross between them stay one journey. */
+export async function saveCrossDomains(siteId: string, _prev: FormState, form: FormData): Promise<FormState> {
+  const list = String(form.get("domains") ?? "")
+    .split(/[\s,]+/)
+    .map((d) => d.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, ""))
+    .filter(Boolean);
+  const bad = list.find((d) => !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d));
+  if (bad) return { ok: false, message: `“${bad}” doesn't look like a domain.` };
+  const db = await supabaseServer();
+  const { error } = await db.from("sites").update({ cross_domains: [...new Set(list)].slice(0, 20) }).eq("id", siteId);
+  if (error) return { ok: false, message: "Couldn't save. You may not have edit access." };
+  revalidatePath(`/${siteId}/settings`);
+  return { ok: true, message: "Saved. The tag picks this up within 5 minutes." };
+}
