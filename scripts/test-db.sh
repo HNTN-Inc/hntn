@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Applies every migration to a fresh local database and runs supabase/tests/rls.sql.
+# Needs a Postgres 15+ reachable via PGHOST/PGPORT/PGUSER (no Supabase required).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+DB=sigmere_test_$$
+psql -v ON_ERROR_STOP=1 -q -c "create database $DB"
+trap 'psql -q -c "drop database if exists $DB" >/dev/null' EXIT
+psql -v ON_ERROR_STOP=1 -q -d "$DB" -f supabase/tests/supabase-stubs.sql
+for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -q -d "$DB" -f "$f" >/dev/null; done
+psql -v ON_ERROR_STOP=1 -q -d "$DB" -f supabase/tests/rls.sql

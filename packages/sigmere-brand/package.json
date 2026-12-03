@@ -1,0 +1,15 @@
+{
+  "name": "@hntn/sigmere-brand",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sigmere brand kit v1.0 (Dec 3, 2026). Never redraw the logo: use these files.",
+  "files": ["logo", "icons", "social", "tokens", "BRAND.md"],
+  "exports": {
+    "./tokens/sigmere.css": "./tokens/sigmere.css",
+    "./tokens/tailwind.preset.js": "./tokens/tailwind.preset.js",
+    "./tokens/sigmere-tokens.json": "./tokens/sigmere-tokens.json",
+    "./logo/*": "./logo/*",
+    "./icons/*": "./icons/*",
+    "./social/*": "./social/*"
+  }
+}
