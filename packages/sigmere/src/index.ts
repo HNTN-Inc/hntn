@@ -6,3 +6,6 @@ export * from "./hash.ts";
 export * from "./spam.ts";
 export * from "./ua.ts";
 export * from "./ingest.ts";
+export * from "./detect.ts";
+export * from "./industry.ts";
+export * from "./benchmarks.ts";

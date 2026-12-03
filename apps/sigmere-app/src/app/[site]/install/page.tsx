@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { supabaseServer } from "@hntn/core/supabase/server";
 import { Card, StatusDot } from "@hntn/sigmere-ui";
 import { mySites } from "@/lib/sites";
-import { CopySnippet, AutoRefresh } from "./client";
+import { InstallGuide } from "@/components/InstallGuide";
+import { AutoRefresh } from "./client";
 
 export const dynamic = "force-dynamic";
 
@@ -52,11 +53,8 @@ export default async function InstallPage({ params }: { params: Promise<{ site: 
       <div className="mt-2"><StatusDot tone={live ? "ok" : site.status === "silent" ? "bad" : "off"} label={live ? `Tag live · last seen ${site.last_heartbeat_at ? time(site.last_heartbeat_at) : "—"}` : site.status === "silent" ? "Tag silent for 24 h" : "Waiting for your tag"} /></div>
 
       <Card className="mt-6 max-w-3xl" title="Paste this once, in the <head> of every page">
-        <CopySnippet snippet={snippet} />
-        <p className="mt-3 text-sm text-sg-ink-2">
-          WordPress: Appearance → Theme File Editor → header.php, or any “header scripts” plugin. Wix: Settings → Custom code. Squarespace: Settings → Code injection. GoHighLevel funnels: Settings → Tracking code (head).
-          Add <code>?sg_test=1</code> to a page address to mark your own test leads.
-        </p>
+        <InstallGuide snippet={snippet} domain={site.domain} platform={site.platform ?? null} />
+        <p className="mt-3 text-sm text-sg-ink-2">Add <code>?sg_test=1</code> to a page address to mark your own test leads.</p>
       </Card>
 
       <div className="mt-8 grid max-w-5xl gap-6 lg:grid-cols-2">

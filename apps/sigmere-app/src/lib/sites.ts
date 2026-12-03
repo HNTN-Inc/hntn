@@ -9,6 +9,8 @@ export interface SiteRow {
   industry: string | null;
   city: string | null;
   last_heartbeat_at: string | null;
+  onboarded_at: string | null;
+  platform: string | null;
 }
 
 /** Sites the signed-in user can see. RLS does the filtering. */
@@ -16,7 +18,7 @@ export async function mySites(): Promise<SiteRow[]> {
   const db = await supabaseServer();
   const { data, error } = await db
     .from("sites")
-    .select("id, workspace_id, domain, site_key, status, industry, city, last_heartbeat_at")
+    .select("id, workspace_id, domain, site_key, status, industry, city, last_heartbeat_at, onboarded_at, platform")
     .order("created_at", { ascending: true });
   if (error) throw error;
   return (data ?? []) as SiteRow[];
