@@ -24,7 +24,11 @@ MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", 
 CENSUS_DAY = "2021-05-11"
 
 def norm(s): return "-".join(str(s).strip().lower().split())
-def d(v): return v.date().isoformat() if isinstance(v, datetime.datetime) else str(v)[:10]
+def d(v):
+    """ISO date, or None when the sheet has no date (such rows are skipped, never guessed)."""
+    if isinstance(v, datetime.datetime): return v.date().isoformat()
+    s = str(v or "")[:10]
+    return s if len(s) == 10 and s[4] == "-" and s[7] == "-" else None
 def num(v):
     try: return None if v is None or v == "" else float(v)
     except (TypeError, ValueError): return None
@@ -72,6 +76,7 @@ def main():
         ind = IND.get(r.get("industry"))
         if not ind or r.get("geo_id") is None: continue
         gid, as_of = int(r["geo_id"]), d(r.get("period_end"))
+        if not as_of: continue
         lo, hi, vol = num(r.get("cpc_low")), num(r.get("cpc_high")), num(r.get("avg_monthly_searches"))
         if lo and hi and lo <= hi: add(ind, gid, "cpc", round(lo * 100), None, round(hi * 100), "keyword_planner", as_of)
         if vol is not None: add(ind, gid, "monthly_searches", None, round(vol), None, "keyword_planner", as_of)
@@ -90,7 +95,7 @@ def main():
         ind = IND.get(r.get("industry"))
         if not ind or r.get("platform") != "google" or r.get("market") != "all": continue
         cl, ch, tl, th = (num(r.get(k)) for k in ("cpc_low_cad", "cpc_high_cad", "click_to_lead_low", "click_to_lead_high"))
-        if cl and ch and tl and th: add(ind, 2124, "cpl", round(cl / th * 100), None, round(ch / tl * 100), "paidmedia", d(r.get("last_updated")))
+        if cl and ch and tl and th and d(r.get("last_updated")): add(ind, 2124, "cpl", round(cl / th * 100), None, round(ch / tl * 100), "paidmedia", d(r.get("last_updated")))
 
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "benchmarks.csv"), "w", newline="") as f:
@@ -98,7 +103,7 @@ def main():
         w.writerows([["" if v is None else v for v in r] for r in out_rows])
 
     # Value of a new client (estimate): one sale .. a typical customer's purchases
-    as_of = max(d(r.get("last_updated")) for r in rows(p, "Benchmarks") if r.get("last_updated"))
+    as_of = max(x for x in (d(r.get("last_updated")) for r in rows(p, "Benchmarks")) if x)
     with open(os.path.join(out, "value_estimates.csv"), "w", newline="") as f:
         w = csv.writer(f); w.writerow(["industry", "geo_code", "value_cents_low", "value_cents_high", "source", "as_of"])
         for r in rows(p, "Industries"):
