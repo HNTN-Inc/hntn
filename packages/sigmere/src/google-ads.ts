@@ -159,12 +159,12 @@ export const Q = {
   spend: (from: string, to: string) =>
     `SELECT segments.date, campaign.id, campaign.name, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions FROM campaign WHERE segments.date BETWEEN '${from}' AND '${to}' AND metrics.impressions > 0`,
   geo: (from: string, to: string) =>
-    `SELECT segments.date, campaign.id, segments.geo_target_postal, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions FROM user_location_view WHERE segments.date BETWEEN '${from}' AND '${to}' AND metrics.impressions > 0`,
+    `SELECT segments.date, campaign.id, segments.geo_target_most_specific_location, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions FROM geographic_view WHERE geographic_view.location_type = 'LOCATION_OF_PRESENCE' AND segments.date BETWEEN '${from}' AND '${to}' AND metrics.impressions > 0`,
   searchTerms: (from: string, to: string) =>
     `SELECT segments.date, campaign.id, ad_group.id, search_term_view.search_term, segments.keyword.info.text, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions FROM search_term_view WHERE segments.date BETWEEN '${from}' AND '${to}' AND metrics.clicks > 0`,
   /** one day per query (API rule) */
   clicks: (day: string) =>
-    `SELECT click_view.gclid, segments.date, campaign.id, campaign.name, ad_group.id, ad_group.name, click_view.keyword_info.text, click_view.keyword_info.match_type, click_view.area_of_interest.city, click_view.location_of_presence.city, click_view.location_of_presence.postal_code FROM click_view WHERE segments.date = '${day}'`,
+    `SELECT click_view.gclid, segments.date, campaign.id, campaign.name, ad_group.id, ad_group.name, click_view.keyword_info.text, click_view.keyword_info.match_type, click_view.area_of_interest.city, click_view.location_of_presence.city, click_view.location_of_presence.most_specific FROM click_view WHERE segments.date = '${day}'`,
   geoNames: (resourceNames: string[]) =>
     `SELECT geo_target_constant.resource_name, geo_target_constant.name, geo_target_constant.target_type, geo_target_constant.canonical_name FROM geo_target_constant WHERE geo_target_constant.resource_name IN (${resourceNames.map((r) => `'${r.replace(/'/g, "")}'`).join(", ")})`,
   sigmereActions: `SELECT conversion_action.resource_name, conversion_action.name, conversion_action.status, conversion_action.type FROM conversion_action WHERE conversion_action.name LIKE 'Sigmere%'`,
@@ -191,7 +191,7 @@ export function spendRows(rows: Row[]) {
 export function clickRows(rows: Row[]) {
   return rows
     .map((r) => {
-      const cv = (r.clickView ?? {}) as { gclid?: string; keywordInfo?: { text?: string; matchType?: string }; areaOfInterest?: { city?: string }; locationOfPresence?: { city?: string; postalCode?: string } };
+      const cv = (r.clickView ?? {}) as { gclid?: string; keywordInfo?: { text?: string; matchType?: string }; areaOfInterest?: { city?: string }; locationOfPresence?: { city?: string; mostSpecific?: string } };
       return {
         gclid: cv.gclid ?? null,
         date: s(r.segments?.date),
@@ -202,7 +202,7 @@ export function clickRows(rows: Row[]) {
         keyword: cv.keywordInfo?.text ?? null,
         match_type: cv.keywordInfo?.matchType ?? null,
         city_ref: cv.locationOfPresence?.city ?? cv.areaOfInterest?.city ?? null,
-        postal_ref: cv.locationOfPresence?.postalCode ?? null,
+        postal_ref: cv.locationOfPresence?.mostSpecific ?? null,
       };
     })
     .filter((c) => c.gclid);

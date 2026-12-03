@@ -109,9 +109,10 @@ export async function syncAds(admin: SupabaseClient, conn: AdsConnection, ads: G
   const spend = spendRows(await ads.searchAs<Row>(cid, login, Q.spend(from, to)));
   if (spend.length) await upsertChunks(admin, "ad_spend_daily", spend.map((r) => ({ ...r, site_id: site, platform: "google_ads" })), "site_id,date,platform,campaign_id");
 
-  // Spend by postal area (Canadian FSAs). Names come from geo_target_constant.
-  const geo = await ads.searchAs<{ segments: { date: string; geoTargetPostal?: string }; campaign: { id: string }; metrics: { costMicros?: string; impressions?: string; clicks?: string; conversions?: number } }>(cid, login, Q.geo(from, to)).catch(() => []);
-  const refs = [...new Set(geo.map((g) => g.segments.geoTargetPostal).filter(Boolean) as string[])];
+  // Spend by postal area (Canadian FSAs): the most specific place each click came from; names from geo_target_constant.
+  // Spend in places Google only knows at city level stays in the campaign totals but not on the FSA map.
+  const geo = await ads.searchAs<{ segments: { date: string; geoTargetMostSpecificLocation?: string }; campaign: { id: string }; metrics: { costMicros?: string; impressions?: string; clicks?: string; conversions?: number } }>(cid, login, Q.geo(from, to)).catch(() => []);
+  const refs = [...new Set(geo.map((g) => g.segments.geoTargetMostSpecificLocation).filter(Boolean) as string[])];
   const names = new Map<string, string>();
   for (let i = 0; i < refs.length; i += 200) {
     const rows = await ads.searchAs<{ geoTargetConstant: { resourceName: string; name: string } }>(cid, login, Q.geoNames(refs.slice(i, i + 200))).catch(() => []);
@@ -119,7 +120,7 @@ export async function syncAds(admin: SupabaseClient, conn: AdsConnection, ads: G
   }
   const geoRows = new Map<string, Record<string, unknown> & { spend_cents: number; impressions: number; clicks: number; platform_conversions: number }>();
   for (const g of geo) {
-    const fsa = (names.get(g.segments.geoTargetPostal ?? "") ?? "").toUpperCase().match(/^[A-Z]\d[A-Z]/)?.[0];
+    const fsa = (names.get(g.segments.geoTargetMostSpecificLocation ?? "") ?? "").toUpperCase().match(/^[A-Z]\d[A-Z]/)?.[0];
     if (!fsa) continue;
     const k = `${g.segments.date}|${g.campaign.id}|${fsa}`;
     const row = geoRows.get(k) ?? { site_id: site, date: g.segments.date, platform: "google_ads", campaign_id: String(g.campaign.id), geo_level: "fsa", geo_code: fsa, spend_cents: 0, impressions: 0, clicks: 0, platform_conversions: 0 };
