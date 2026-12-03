@@ -3,7 +3,10 @@ import { useState } from "react";
 import { Button, Logo } from "@hntn/sigmere-ui";
 import { supabaseBrowser } from "@hntn/core/supabase/browser";
 
-/** Email link + Google. No passwords to store or leak. */
+/** Google shows only once the provider is switched on in Supabase (NEXT_PUBLIC_GOOGLE_SIGNIN=on). */
+const GOOGLE_ON = process.env.NEXT_PUBLIC_GOOGLE_SIGNIN === "on";
+
+/** Email link (+ Google when enabled). No passwords to store or leak. */
 export function AuthForm({ mode, next }: { mode: "login" | "signup"; next?: string }) {
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
@@ -25,9 +28,13 @@ export function AuthForm({ mode, next }: { mode: "login" | "signup"; next?: stri
     });
     if (error) {
       setState("error");
-      setError(mode === "login" && /signups? not allowed|not found/i.test(error.message)
-        ? "We couldn’t find an account for that email. Create one instead?"
-        : "We couldn’t send the link. Check the email and try again.");
+      const closed = /signups? not allowed|not found/i.test(error.message);
+      setError(
+        closed && mode === "login" ? "We couldn’t find an account for that email. Create one instead?"
+        : closed ? "New sign-ups are invite-only right now. Ask your Sigmere contact for an invite."
+        : /rate limit/i.test(error.message) ? "Too many links sent. Wait a few minutes, then try again."
+        : "We couldn’t send the link. Check the email and try again.",
+      );
     } else setState("sent");
   }
 
@@ -64,8 +71,12 @@ export function AuthForm({ mode, next }: { mode: "login" | "signup"; next?: stri
             {state === "sending" ? "Sending…" : "Email me a link"}
           </Button>
           {error && <p role="alert" className="text-sm text-sg-danger">{error}</p>}
-          <div className="my-2 flex items-center gap-3 text-sm text-sg-muted"><span className="h-px flex-1 bg-sg-line" />or<span className="h-px flex-1 bg-sg-line" /></div>
-          <Button type="button" onClick={google}>Continue with Google</Button>
+          {GOOGLE_ON && (
+            <>
+              <div className="my-2 flex items-center gap-3 text-sm text-sg-muted"><span className="h-px flex-1 bg-sg-line" />or<span className="h-px flex-1 bg-sg-line" /></div>
+              <Button type="button" onClick={google}>Continue with Google</Button>
+            </>
+          )}
         </form>
       )}
 
