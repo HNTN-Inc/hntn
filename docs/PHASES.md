@@ -21,3 +21,4 @@ One PR per phase, in order. Each gets a preview, a gap list, and John's OK befor
 - **Agency access:** members of an agency workspace can see client workspaces whose `parent_workspace_id` is the agency (except `client_viewer`).
 - **Database guards:** change summaries must be one line; network benchmarks need n ≥ 5; estimated values can't be queued for an ad platform without `estimate_approved`.
 - **Next.js 15.5 (patched)** and Tailwind 3 (the brand preset is a Tailwind 3 preset).
+- **Own Supabase project.** Sigmere uses project `sigmere` (`gjexcywbvjkljorwyenm`), not `mypojvyajhakjmjgcqtz`, which is the live Hinton Ad database. The migration was applied Dec 3, 2026; RLS is on all 37 tables.
