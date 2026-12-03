@@ -41,3 +41,9 @@ One PR per phase, in order. Each gets a preview, a gap list, and John's OK befor
 - **Benchmarks:** ranges (p25–p75) with source + date, most local first (FSA → city → province → Canada). Imports are validated CSVs (`parseBenchmarkCsv`); bad rows are reported, never guessed. Network rates are computed nightly and only for groups of 5+ businesses.
 - **Tracking score shows "—"** until the full tracking check (Phase 3). Problems the read can already see (duplicate tags, bookings finishing off-site) are listed.
 - **Value of a new client:** real (CRM) > owner's number ("est. · your value") > local estimate ("est. · typical …"). Only real values, or estimates the owner approves, can ever be sent to ad platforms.
+
+### Phase 2 data: PaidMedia.ca + Statistics Canada (loaded 2026-12-03)
+- `scripts/paidmedia_import.py PLANNER.xlsx EXPLORER.xlsx OUT [--local]` turns the two PaidMedia.ca Drive sheets into benchmark CSV (validated by `parseBenchmarkCsv`, 0 errors).
+- Loaded: Keyword Planner cost per click, monthly searches and busiest months for Canada, 10 provinces and 38 major cities (17 Sigmere industries); StatCan 2021 Census households and median household income for Canada, provinces and 405 places; PaidMedia.ca Google cost per lead and value of a new client (estimates, shown with "~" and "est.").
+- Not loaded yet: the ~400-city Explorer local search data (`--local`, about 11k more rows) and StatCan business counts (by metro area, not "nearby").
+- Data files are not committed: this repo is public.

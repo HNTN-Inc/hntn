@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@hntn/core/supabase/server";
 import {
-  INDUSTRY_DEFS, METRICS, benchmarkSource, clientValue, formatBenchmark, pickBenchmark, readProblems,
+  INDUSTRY_DEFS, METRICS, benchmarkSource, geoCode, clientValue, formatBenchmark, pickBenchmark, readProblems,
   type BenchmarkRow, type BusinessProfile, type ValueEstimateRow,
 } from "@hntn/sigmere";
 import { fmtMoney } from "@hntn/sigmere-ui";
@@ -33,7 +33,8 @@ export default async function BusinessStep({ params }: { params: Promise<{ site:
   const place = { industry: site.industry, city: site.city, region: site.region, country: site.country, fsa: addr?.postal?.slice(0, 3) ?? null };
   const db = await supabaseServer();
   const [{ data: bench }, { data: est }] = await Promise.all([
-    db.from("benchmarks").select("*").in("industry", [site.industry ?? "", "all"]),
+    // only this place's rows: the "all" census rows alone cover 400+ areas
+    db.from("benchmarks").select("*").in("industry", [site.industry ?? "", "all"]).in("geo_code", (["fsa", "city", "region", "country"] as const).map((l) => geoCode(l, place)).filter((c): c is string => !!c)),
     db.from("value_estimates").select("*").eq("industry", site.industry ?? ""),
   ]);
   const rows = (bench ?? []) as BenchmarkRow[];

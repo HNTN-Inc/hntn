@@ -30,15 +30,16 @@ export const BENCHMARK_SOURCES: Record<string, string> = {
 };
 
 /** What each metric means and how to show it. `unlock` says what fills it when it's missing. */
-export const METRICS: Record<string, { label: string; unit: "cents" | "count" | "pct" | "rating" | "text"; unlock: string }> = {
+export const METRICS: Record<string, { label: string; unit: "cents" | "count" | "pct" | "rating" | "months"; unlock: string }> = {
   cpc: { label: "Cost per click", unit: "cents", unlock: "PaidMedia.ca cost data, or connect Google Ads" },
   cpl: { label: "Cost per lead", unit: "cents", unlock: "PaidMedia.ca cost data" },
-  monthly_searches: { label: "Searches a month nearby", unit: "count", unlock: "Connect Google Ads (Keyword Planner)" },
+  monthly_searches: { label: "Searches a month nearby", unit: "count", unlock: "Google Keyword Planner data for your area" },
   competitors: { label: "Competitors nearby", unit: "count", unlock: "Google Places" },
   competitor_rating: { label: "Their average rating", unit: "rating", unlock: "Google Places" },
   households: { label: "Households in your area", unit: "count", unlock: "Statistics Canada import" },
   median_income: { label: "Median household income", unit: "cents", unlock: "Statistics Canada import" },
-  busiest_months: { label: "Busiest months", unit: "text", unlock: "Google Trends import" },
+  /** p50 is a 12-bit mask of the top months (bit 0 = January) */
+  busiest_months: { label: "Busiest months", unit: "months", unlock: "Google Keyword Planner data for your area" },
   visit_to_lead: { label: "Visits that become leads", unit: "pct", unlock: "5+ similar businesses on Sigmere" },
   lead_to_booked: { label: "Leads that book", unit: "pct", unlock: "5+ similar businesses reporting outcomes" },
 };
@@ -81,9 +82,22 @@ const money = (cents: number, currency: string) =>
   new Intl.NumberFormat("en-CA", { style: "currency", currency, maximumFractionDigits: cents >= 10_000 ? 0 : 2, minimumFractionDigits: cents >= 10_000 || cents % 100 === 0 ? 0 : 2 }).format(cents / 100);
 const count = (n: number) => new Intl.NumberFormat("en-CA", { maximumFractionDigits: 0 }).format(n);
 
-/** "$3.10–$6.80" / "~2,900" / "35–45%" / "4.7★". */
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** 12-bit mask → "Mar, May, Jun" */
+export const monthsFromMask = (mask: number): string => MONTHS.filter((_, i) => (mask >> i) & 1).join(", ");
+
+/** Sources whose numbers are planning estimates, not measurements: always shown with "~" and "est.". */
+export const ESTIMATE_SOURCES = new Set(["paidmedia"]);
+
+/** "$3.10–$6.80" / "2,900" / "35–45%" / "4.7★" / "Mar, May, Jun"; estimates get "~". */
 export function formatBenchmark(row: BenchmarkRow, currency = "CAD"): string {
+  const s = formatValue(row, currency);
+  return s !== "—" && ESTIMATE_SOURCES.has(row.source) ? `~${s}` : s;
+}
+
+function formatValue(row: BenchmarkRow, currency: string): string {
   const unit = METRICS[row.metric]?.unit ?? "count";
+  if (unit === "months") return row.p50 ? monthsFromMask(row.p50) : "—";
   const f = (v: number) => (unit === "cents" ? money(v, currency) : unit === "pct" ? `${Math.round(v * 100)}%` : unit === "rating" ? `${v.toFixed(1)}★` : count(v));
   const { p25, p50, p75 } = row;
   if (p25 != null && p75 != null && p25 !== p75) return unit === "pct" ? `${Math.round(p25 * 100)}–${f(p75)}` : `${f(p25)}–${f(p75)}`;
@@ -94,7 +108,7 @@ export function formatBenchmark(row: BenchmarkRow, currency = "CAD"): string {
 export function benchmarkSource(row: BenchmarkRow): string {
   const d = new Date(row.as_of + "T00:00:00Z");
   const when = d.toLocaleDateString("en-CA", { month: "short", year: "numeric", timeZone: "UTC" });
-  return `${BENCHMARK_SOURCES[row.source] ?? row.source} · ${when}`;
+  return `${ESTIMATE_SOURCES.has(row.source) ? "est. · " : ""}${BENCHMARK_SOURCES[row.source] ?? row.source} · ${when}`;
 }
 
 // ---------------------------------------------------------------------------

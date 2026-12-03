@@ -23,10 +23,13 @@ test("network rates under 5 businesses are never used", () => {
 });
 
 test("formatting and source labels", () => {
-  assert.equal(formatBenchmark(row({})), "$3.10–$6.80");
-  assert.equal(formatBenchmark(row({ metric: "lead_to_booked", p25: 0.35, p75: 0.45 })), "35–45%");
-  assert.equal(formatBenchmark(row({ metric: "competitors", p25: null, p50: 23, p75: null })), "23");
-  assert.equal(benchmarkSource(row({})), "PaidMedia.ca · Nov 2026");
+  assert.equal(formatBenchmark(row({})), "~$3.10–$6.80", "PaidMedia.ca planning numbers are estimates");
+  assert.equal(formatBenchmark(row({ source: "keyword_planner" })), "$3.10–$6.80");
+  assert.equal(formatBenchmark(row({ metric: "busiest_months", source: "keyword_planner", p25: null, p50: 52, p75: null })), "Mar, May, Jun");
+  assert.equal(formatBenchmark(row({ metric: "lead_to_booked", source: "sigmere_network", n: 5, p25: 0.35, p75: 0.45 })), "35–45%");
+  assert.equal(formatBenchmark(row({ metric: "competitors", source: "google_places", p25: null, p50: 23, p75: null })), "23");
+  assert.equal(benchmarkSource(row({})), "est. · PaidMedia.ca · Nov 2026");
+  assert.equal(benchmarkSource(row({ source: "statcan" })), "Statistics Canada · Nov 2026");
 });
 
 test("value states: real > owner > local estimate, always labelled", () => {
