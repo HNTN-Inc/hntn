@@ -1,0 +1,26 @@
+{
+  "name": "@hntn/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./env": "./src/env.ts",
+    "./supabase/server": "./src/supabase/server.ts",
+    "./supabase/browser": "./src/supabase/browser.ts",
+    "./supabase/admin": "./src/supabase/admin.ts",
+    "./supabase/middleware": "./src/supabase/middleware.ts",
+    "./log": "./src/log.ts",
+    "./white-label": "./src/white-label.ts"
+  },
+  "scripts": { "typecheck": "tsc --noEmit" },
+  "dependencies": {
+    "@supabase/ssr": "^0.6.1",
+    "@supabase/supabase-js": "^2.49.0",
+    "server-only": "^0.0.1"
+  },
+  "peerDependencies": { "next": ">=15" },
+  "devDependencies": { "next": "15.5.29", "typescript": "^5.7.0", "@types/node": "^22.0.0" }
+}

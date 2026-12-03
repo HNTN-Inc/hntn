@@ -1,0 +1,32 @@
+/* Sigmere design tokens v1.0 (Dec 3, 2026). Body font shared with all HNTN products. */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@500&display=swap");
+:root {
+  --sg-ink: #0F1A1C;
+  --sg-ink-2: #2E3A40;
+  --sg-muted: #55606A;
+  --sg-paper: #F5F6F3;
+  --sg-surface: #FFFFFF;
+  --sg-line: #E2E5E1;
+  --sg-line-soft: #EEF0EC;
+  --sg-signal: #0B6B58;
+  --sg-signal-deep: #084C3F;
+  --sg-signal-tint: #E3F2EE;
+  --sg-glow: #3FBF9B;
+  --sg-reflection-1: #7FB8A9;
+  --sg-reflection-2: #C3DDD6;
+  --sg-leak: #D9822B;
+  --sg-leak-text: #8A4A0B;
+  --sg-leak-tint: #FDF3E7;
+  --sg-danger: #B42318;
+
+  --sg-font-display: "Space Grotesk", system-ui, sans-serif;
+  --sg-font-body: "Inter", system-ui, sans-serif;
+  --sg-font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --sg-radius-control: 8px;
+  --sg-radius-button: 10px;
+  --sg-radius-card: 14px;
+  --sg-space: 8px;
+  --sg-focus: 0 0 0 2px var(--sg-surface), 0 0 0 4px var(--sg-signal);
+}
+body { font-family: var(--sg-font-body); color: var(--sg-ink); background: var(--sg-paper); }

@@ -1,0 +1,10 @@
+@import "@hntn/sigmere-brand/tokens/sigmere.css";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body { @apply bg-sg-paper font-sans text-base text-sg-ink antialiased; }
+  h1, h2, h3 { @apply font-display tracking-tight; }
+  :focus-visible { outline: 2px solid var(--sg-signal); outline-offset: 2px; }
+}

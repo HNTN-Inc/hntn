@@ -1,0 +1,40 @@
+{
+  "name": "Sigmere",
+  "version": "1.0.0",
+  "date": "2026-12-03",
+  "color": {
+    "ink":          { "value": "#0F1A1C", "use": "Main text, dark surfaces, sidebar" },
+    "ink-2":        { "value": "#2E3A40", "use": "Secondary text" },
+    "muted":        { "value": "#55606A", "use": "Labels, sources, captions (AA on paper and white)" },
+    "paper":        { "value": "#F5F6F3", "use": "App background" },
+    "surface":      { "value": "#FFFFFF", "use": "Cards, panels" },
+    "line":         { "value": "#E2E5E1", "use": "Borders" },
+    "line-soft":    { "value": "#EEF0EC", "use": "Dividers, track of bars" },
+    "signal":       { "value": "#0B6B58", "use": "Primary action, positive change, brand" },
+    "signal-deep":  { "value": "#084C3F", "use": "Hover/pressed, text on signal-tint" },
+    "signal-tint":  { "value": "#E3F2EE", "use": "Positive badges, success backgrounds" },
+    "glow":         { "value": "#3FBF9B", "use": "Accent on dark backgrounds only (mark dot, buttons on ink)" },
+    "reflection-1": { "value": "#7FB8A9", "use": "Logo reflection, first ripple (light backgrounds)" },
+    "reflection-2": { "value": "#C3DDD6", "use": "Logo reflection, second ripple (light backgrounds)" },
+    "leak":         { "value": "#D9822B", "use": "Leaks, warnings, spend with no result (fills, dots)" },
+    "leak-text":    { "value": "#8A4A0B", "use": "Warning text (AA on white and leak-tint)" },
+    "leak-tint":    { "value": "#FDF3E7", "use": "Warning backgrounds, 'Example data' pill" },
+    "danger":       { "value": "#B42318", "use": "Errors and broken tracking only" }
+  },
+  "dataviz": {
+    "sequential": ["#E3F2EE", "#C9E4DC", "#7FC8B4", "#3FA58A", "#0B6B58", "#084C3F"],
+    "categorical": ["#0B6B58", "#3FA58A", "#7FC8B4", "#5B2391", "#D9822B", "#55606A"],
+    "diverging": { "bad": "#D9822B", "neutral": "#E2E5E1", "good": "#0B6B58" }
+  },
+  "font": {
+    "display": { "family": "Space Grotesk", "weights": [500, 600], "use": "Headings, big numbers, wordmark", "source": "Google Fonts (OFL)" },
+    "body":    { "family": "Inter", "weights": [400, 500, 600], "use": "All body text and UI (shared with every HNTN product)", "source": "Google Fonts (OFL)" },
+    "mono":    { "family": "JetBrains Mono", "weights": [500], "use": "Numbers in detailed tables", "source": "Google Fonts (OFL)" }
+  },
+  "type-scale-px": { "hero-number": 88, "number-xl": 44, "h1": 40, "h2": 24, "h3": 18, "body": 16, "small": 14, "caption": 12 },
+  "radius-px": { "control": 8, "button": 10, "card": 14, "pill": 999 },
+  "space-px": { "grid": 8, "scale": [4, 8, 12, 16, 20, 24, 32, 40, 56] },
+  "shadow": "none (borders only)",
+  "focus-ring": "2px solid #0B6B58, 2px offset",
+  "min-tap-target-px": 44
+}
