@@ -6,7 +6,7 @@ One PR per phase, in order. Each gets a preview, a gap list, and John's OK befor
 |---|---|---|
 | 0 | Foundations: monorepo, brand kit + tokens, schema `sigmere` + RLS, auth, error logging, Vercel projects + domains | Merged |
 | 1 | Tag + ingest | Merged |
-| 2 | Onboarding, auto-detect, benchmarks v1 | **Approved, waiting to merge** |
+| 2 | Onboarding, auto-detect, benchmarks v1 | Merged |
 | 3 | Overview, Leads, Sources, Website, Tracking, tracking check, alerts | In review |
 | 4 | Google Ads + money loop, GHL outcomes, owner outcome emails | |
 | 5 | Journeys, Map, Leaks, Needs you, Insights, Ask | |
