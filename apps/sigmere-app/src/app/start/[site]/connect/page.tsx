@@ -7,8 +7,8 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Connect" };
 
 const CONNECTIONS = [
-  { name: "Google Ads", unlocks: "Cost per lead and per booked job, keywords, and sending booked jobs back so Google finds more like them.", when: "Next update" },
-  { name: "GoHighLevel (CRM)", unlocks: "Which leads booked, showed and paid, so “Won $” is real instead of an estimate.", when: "Next update" },
+  { name: "Google Ads", unlocks: "Cost per lead and per booked job, keywords, and sending booked jobs back so Google finds more like them.", when: "ready" },
+  { name: "GoHighLevel (CRM)", unlocks: "Which leads booked, showed and paid, so “Won $” is real instead of an estimate.", when: "ready" },
   { name: "Meta", unlocks: "Facebook and Instagram ad costs, and sending results back to Meta.", when: "Later" },
   { name: "Google Business Profile", unlocks: "Calls and direction requests from Google Maps.", when: "Later" },
   { name: "Search Console", unlocks: "The searches that bring people to your site for free.", when: "Later" },
@@ -33,10 +33,14 @@ export default async function ConnectStep({ params }: { params: Promise<{ site: 
           <li key={c.name} className="flex flex-col gap-2 rounded-card border border-sg-line bg-sg-surface p-5">
             <div className="flex items-baseline gap-2">
               <h2 className="font-semibold">{c.name}</h2>
-              <span className="ml-auto rounded-full bg-sg-line-soft px-2 py-0.5 text-xs text-sg-ink-2">{c.when}</span>
+              {c.when !== "ready" && <span className="ml-auto rounded-full bg-sg-line-soft px-2 py-0.5 text-xs text-sg-ink-2">{c.when}</span>}
             </div>
             <p className="text-sm text-sg-ink-2">Unlocks: {c.unlocks}</p>
-            <button type="button" disabled className="mt-auto min-h-11 self-start rounded-button border border-sg-line px-4 text-sm text-sg-muted">Connect · coming soon</button>
+            {c.when === "ready" ? (
+              <a href={c.name === "Google Ads" ? `/api/google-ads/connect?site=${site.id}` : `/${site.id}/connections`} className="mt-auto inline-flex min-h-11 items-center self-start rounded-button border border-sg-line px-4 text-sm font-medium hover:bg-sg-line-soft">Connect</a>
+            ) : (
+              <button type="button" disabled className="mt-auto min-h-11 self-start rounded-button border border-sg-line px-4 text-sm text-sg-muted">Connect · coming soon</button>
+            )}
           </li>
         ))}
       </ul>

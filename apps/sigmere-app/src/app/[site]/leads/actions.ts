@@ -6,8 +6,8 @@ export type Outcome = "booked" | "showed" | "won" | "lost" | "new";
 
 /**
  * The owner marks what happened to a lead. Runs as the signed-in user, so RLS decides who may.
- * "Won $" with an amount is real revenue (outcome_source = owner). Nothing here is sent to ad
- * platforms yet; uploads (with their own approval rules) arrive with Google Ads in Phase 4.
+ * "Won $" with an amount is real revenue (outcome_source = owner). If the owner approved sending results
+ * to Google Ads, the next loop run (≤15 min) uploads the new stage; changed amounts are restated.
  */
 export async function setOutcome(siteId: string, leadId: string, outcome: Outcome, dollars?: string): Promise<{ ok: boolean; error?: string }> {
   const db = await supabaseServer();
@@ -37,7 +37,7 @@ export async function setOutcome(siteId: string, leadId: string, outcome: Outcom
   return { ok: true };
 }
 
-/** Mark or unmark spam. A spam lead leaves every count; the retraction to Google Ads comes in Phase 4. */
+/** Mark or unmark spam. A spam lead leaves every count; if it was already sent to Google Ads, the next loop run retracts it. */
 export async function setSpam(siteId: string, leadId: string, spam: boolean): Promise<{ ok: boolean }> {
   const db = await supabaseServer();
   const { error } = await db.from("leads").update({ is_spam: spam, spam_reason: spam ? "marked by owner" : null }).eq("id", leadId).eq("site_id", siteId);

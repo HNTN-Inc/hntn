@@ -10,7 +10,10 @@
     ".": "./src/index.ts",
     "./types": "./src/types.ts",
     "./crawl": "./src/crawl.ts",
-    "./places": "./src/places.ts"
+    "./places": "./src/places.ts",
+    "./google-ads": "./src/google-ads.ts",
+    "./loop": "./src/loop.ts",
+    "./outcomes": "./src/outcomes.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

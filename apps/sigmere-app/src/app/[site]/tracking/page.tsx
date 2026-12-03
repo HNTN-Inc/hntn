@@ -14,16 +14,55 @@ const TAG_NAMES: Record<string, string> = {
   hinton_tag: "Hinton tag", ghl: "GoHighLevel", tiktok: "TikTok pixel", linkedin: "LinkedIn Insight", clarity: "Microsoft Clarity",
 };
 
+interface LoopHealthData {
+  leads: number; with_click: number; matchable: number; sent: number; failed: number; queued: number;
+  by_match: Record<string, number>; median_minutes: number | null; late: number;
+  rejections: { error: string | null; n: number }[]; last_sent_at: string | null;
+}
+const pctOf = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "—");
+
+function LoopHealth({ h, siteId, uploadsOn }: { h: LoopHealthData; siteId: string; uploadsOn: boolean }) {
+  const tried = h.sent + h.failed;
+  const rows: [string, string, string, boolean][] = [
+    ["Leads Google can match", pctOf(h.matchable, h.leads), `${h.matchable} of ${h.leads} real leads have an ad click id or a (consented) email/phone. ${h.with_click} came from an ad click.`, h.leads >= 5 && h.matchable / h.leads < 0.6],
+    ["Uploads accepted", pctOf(h.sent, tried), tried ? `${h.sent} sent, ${h.failed} rejected${h.queued ? `, ${h.queued} waiting` : ""}.` : "Nothing sent yet.", tried > 0 && h.failed / tried > 0.1],
+    ["Outcome → Google", h.median_minutes == null ? "—" : `${h.median_minutes} min`, h.median_minutes == null ? "Shows after the first upload." : `Typical time from lead/booked/won to Google. Goal: under 60 min.${h.late ? ` ${h.late} took longer.` : ""}`, (h.median_minutes ?? 0) > 60],
+  ];
+  return (
+    <Card title="Results back to Google (loop health)" source={`Last 30 days${h.last_sent_at ? ` · last sent ${new Date(h.last_sent_at).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}`}>
+      {!uploadsOn && <p className="mb-3 text-sm text-sg-leak-text">Sending is off. <Link className="underline" href={`/${siteId}/connections`}>Approve it in Connections</Link>.</p>}
+      <dl className="flex flex-col gap-3">
+        {rows.map(([k, v, note, bad]) => (
+          <div key={k}>
+            <dt className="text-sm text-sg-muted">{k}</dt>
+            <dd><span className={`font-display text-2xl font-semibold ${bad ? "text-sg-leak-text" : ""}`}>{v}</span><span className="block text-xs text-sg-ink-2">{note}</span></dd>
+          </div>
+        ))}
+      </dl>
+      {h.rejections.length > 0 && (
+        <div className="mt-3 border-t border-sg-line-soft pt-3">
+          <p className="text-sm font-medium">Rejected by Google</p>
+          <ul className="mt-1 text-sm text-sg-ink-2">{h.rejections.map((r, i) => <li key={i}>{r.n}× {r.error ?? "Unknown reason"}</li>)}</ul>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export default async function TrackingPage({ params }: { params: Promise<{ site: string }> }) {
   const { site: siteId } = await params;
   const site = await siteDetail(siteId);
   if (!site) notFound();
   const db = await supabaseServer();
-  const [checks, { data: activity }, { data: testLeads }] = await Promise.all([
+  const [checks, { data: activity }, { data: testLeads }, { data: health }, { data: gads }] = await Promise.all([
     latestChecks(siteId, 10),
     db.rpc("tag_activity", { p_site: siteId }),
     db.from("leads").select("ts").eq("site_id", siteId).eq("is_test", true).order("ts", { ascending: false }).limit(1),
+    db.rpc("loop_health", { p_site: siteId, p_days: 30 }),
+    db.from("connections").select("status, config").eq("site_id", siteId).eq("provider", "google_ads").maybeSingle(),
   ]);
+  const h = health as LoopHealthData | null;
+  const uploadsOn = !!(gads?.config as { uploads_enabled?: boolean } | undefined)?.uploads_enabled;
   const check = checks[0];
   const items = check?.results.items ?? [];
   const order = (ok: boolean | null) => (ok === false ? 0 : ok === null ? 2 : 1);
@@ -111,7 +150,9 @@ export default async function TrackingPage({ params }: { params: Promise<{ site:
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <Locked title="Results back to Google (loop health)" unlock="Connect Google Ads to send booked jobs back to Google and see the match rate here." />
+        {gads?.status === "active" && h ? <LoopHealth h={h} siteId={siteId} uploadsOn={uploadsOn} /> : (
+          <Locked title="Results back to Google (loop health)" unlock="Connect Google Ads (Settings → Connections) to send booked jobs back to Google and see the match rate here." />
+        )}
         <Locked title="Full browser check (phone + computer)" unlock="Conversion tags that never fire, broken forms, what's above the fold on a phone, and tags slowing the page. Needs the headless checker service (CHECKER_SERVICE_URL)." />
       </div>
       <p className="mt-4 text-xs text-sg-muted">

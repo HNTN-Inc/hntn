@@ -22,9 +22,16 @@ export async function runTrackingCheck(siteId: string): Promise<{ ok: boolean; m
   const { data: last } = await db.from("checks").select("run_at").eq("site_id", siteId).order("run_at", { ascending: false }).limit(1).maybeSingle();
   if (last && Date.now() - new Date(last.run_at as string).getTime() < 60_000) return { ok: false, message: "A check just ran. Try again in a minute." };
 
-  const [pages, { data: stats, error }] = await Promise.all([crawlSite(site.domain, 16), db.rpc("check_stats", { p_site: siteId })]);
+  const [pages, { data: stats, error }, { data: gads }] = await Promise.all([
+    crawlSite(site.domain, 16),
+    db.rpc("check_stats", { p_site: siteId }),
+    db.from("connections").select("status, config").eq("site_id", siteId).eq("provider", "google_ads").eq("status", "active").maybeSingle(),
+  ]);
+  const { data: health } = gads ? await db.rpc("loop_health", { p_site: siteId, p_days: 30 }) : { data: null };
+  const h = health as { sent: number; failed: number; leads: number; matchable: number } | null;
+  const loop = h ? { uploadsEnabled: !!(gads?.config as { uploads_enabled?: boolean })?.uploads_enabled, sent: h.sent, failed: h.failed, leads: h.leads, matchable: h.matchable } : null;
   if (error) return { ok: false, message: "Couldn't read your tag data." };
-  const result = runCheck(pages, { siteKey: site.site_key, domain: site.domain, crossDomains: site.cross_domains ?? [], stats: { ...(stats as CheckStats), googleAdsConnected: false } });
+  const result = runCheck(pages, { siteKey: site.site_key, domain: site.domain, crossDomains: site.cross_domains ?? [], stats: { ...(stats as CheckStats), googleAdsConnected: !!gads, loop } });
 
   const { data: check, error: e1 } = await admin
     .from("checks")

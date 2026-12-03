@@ -42,6 +42,8 @@ export interface CheckStats {
   /** p75 LCP on phones in ms from real visitors (30 d); null if too few */
   phoneLcpP75: number | null;
   googleAdsConnected: boolean;
+  /** from loop_health when Google Ads is connected */
+  loop?: { uploadsEnabled: boolean; sent: number; failed: number; leads: number; matchable: number } | null;
 }
 
 export interface CheckResult {
@@ -238,9 +240,28 @@ export function runCheck(pages: Page[], opts: { siteKey: string; domain: string;
     items.push({ code: "speed", label: "Fast on phones", ok: null, weight: 5, detail: "Not enough phone visits measured yet.", unlock: "About 20 phone visits" });
   }
 
-  // 12–13. Google Ads (Phase 4)
-  items.push({ code: "results_back", label: "Results sent back to Google", ok: null, weight: 10, detail: "Not connected.", unlock: "Connect Google Ads" });
-  items.push({ code: "match_rate", label: "Leads matched to ad clicks", ok: null, weight: 5, detail: "Not connected.", unlock: "Connect Google Ads" });
+  // 12–13. Google Ads
+  const loop = stats.googleAdsConnected ? stats.loop : null;
+  if (!loop) {
+    items.push({ code: "results_back", label: "Results sent back to Google", ok: null, weight: 10, detail: "Not connected.", unlock: "Connect Google Ads" });
+    items.push({ code: "match_rate", label: "Leads matched to ad clicks", ok: null, weight: 5, detail: "Not connected.", unlock: "Connect Google Ads" });
+  } else {
+    const tried = loop.sent + loop.failed;
+    const ok = loop.uploadsEnabled && (tried === 0 || loop.failed / tried <= 0.1);
+    items.push({
+      code: "results_back", label: "Results sent back to Google", ok, weight: 10, severity: ok ? undefined : "high",
+      detail: !loop.uploadsEnabled ? "Google Ads is connected but sending results back is off." : tried ? `${loop.sent} of ${tried} uploads accepted in 30 days.` : "On. Nothing to send yet.",
+      fix: ok ? undefined : !loop.uploadsEnabled ? "Approve sending results in Connections, so Google learns which clicks became booked jobs." : "See the rejections under Results back to Google.",
+    });
+    if (loop.leads >= 5) {
+      const r = loop.matchable / loop.leads;
+      items.push({
+        code: "match_rate", label: "Leads matched to ad clicks", ok: r >= 0.6, weight: 5, severity: r >= 0.6 ? undefined : "medium",
+        detail: `${Math.round(r * 100)}% of leads can be matched by Google (click id or email/phone).`,
+        fix: r >= 0.6 ? undefined : "Turn on auto-tagging in Google Ads, and ask for an email or phone on your forms.",
+      });
+    } else items.push({ code: "match_rate", label: "Leads matched to ad clicks", ok: null, weight: 5, detail: "Needs a few more leads.", unlock: "5 leads" });
+  }
 
   const counted = items.filter((i) => i.ok !== null);
   const total = counted.reduce((s, i) => s + i.weight, 0);
