@@ -8,4 +8,4 @@ psql -v ON_ERROR_STOP=1 -q -c "create database $DB"
 trap 'psql -q -c "drop database if exists $DB" >/dev/null' EXIT
 psql -v ON_ERROR_STOP=1 -q -d "$DB" -f supabase/tests/supabase-stubs.sql
 for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -q -d "$DB" -f "$f" >/dev/null; done
-psql -v ON_ERROR_STOP=1 -q -d "$DB" -f supabase/tests/rls.sql
+for t in supabase/tests/rls.sql supabase/tests/ingest.sql; do psql -v ON_ERROR_STOP=1 -q -d "$DB" -f "$t"; done

@@ -1,9 +1,54 @@
-import { CORS } from "@/lib/http";
+import { prepareBatch } from "@hntn/sigmere";
+import { supabaseAdmin } from "@hntn/core/supabase/admin";
+import { logError } from "@hntn/core/log";
+import { CORS, SITE_KEY } from "@/lib/http";
+import { siteByKey } from "@/lib/site";
 
-export const runtime = "edge";
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
-/** Phase 1: validate site_key + origin, drop bots, write events. Phase 0 accepts and discards. */
-export async function POST() {
-  return new Response(null, { status: 204, headers: CORS });
+const MAX_BODY = 64 * 1024;
+const done = (status = 204) => new Response(null, { status, headers: CORS });
+
+/**
+ * Collect endpoint. The tag posts text/plain JSON (sendBeacon) so there is no CORS preflight.
+ * Validates key + origin, drops bots, keeps only safe fields, classifies the source, then one RPC
+ * writes events, session, source/touch and leads.
+ */
+export async function POST(req: Request) {
+  let raw: { k?: unknown };
+  try {
+    const text = await req.text();
+    if (text.length > MAX_BODY) return done(413);
+    raw = JSON.parse(text);
+  } catch {
+    return done(400);
+  }
+  if (typeof raw?.k !== "string" || !SITE_KEY.test(raw.k)) return done(400);
+
+  try {
+    const site = await siteByKey(raw.k);
+    if (!site) return done(404);
+    const h = req.headers;
+    const result = await prepareBatch(raw, {
+      site,
+      ua: h.get("user-agent") ?? "",
+      origin: h.get("origin") ?? h.get("referer"),
+      geo: {
+        country: h.get("x-vercel-ip-country"),
+        region: h.get("x-vercel-ip-country-region"),
+        city: h.get("x-vercel-ip-city"),
+        postal: h.get("x-vercel-ip-postal-code"),
+      },
+      now: Date.now(),
+    });
+    if (!result.ok) return done(result.status);
+    const { error } = await supabaseAdmin().rpc("ingest", { p: result.batch });
+    if (error) throw new Error(`ingest failed: ${error.message}`);
+    return done(204);
+  } catch (err) {
+    await logError(err, { app: "sigmere-tag", route: "/c" });
+    return done(500);
+  }
 }
 export { options as OPTIONS } from "@/lib/http";
