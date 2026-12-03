@@ -17,9 +17,14 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { themeColor: "#F5F6F3", width: "device-width", initialScale: 1 };
 
+// Sigmere's own tag on sigmere.com (approved by John, Dec 3 2026). Production only, so previews stay out of the numbers.
+const SIGMERE_TAG = "https://tag.sigmere.com/s/69cd65e2532b489c99a4167c31633ee6.js";
+const isProd = process.env.VERCEL_ENV === "production";
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-CA">
+      <head>{isProd && <script async src={SIGMERE_TAG} />}</head>
       <body>{children}</body>
     </html>
   );
