@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Sigmere tag test page</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script>window.sigmere = window.sigmere || []; /*CONSENT*/</script>
+<script async src="/*TAG*/"></script>
+<style>body{font-family:system-ui;margin:24px;min-height:3000px} form{display:grid;gap:8px;max-width:360px}</style>
+</head><body>
+<h1>Delta Physio</h1>
+<p><a id="call" href="tel:+19055551234">Call (905) 555-1234</a></p>
+<p><a id="book" href="https://delta.janeapp.com/">Book online</a></p>
+<p><a id="spa" href="/services">Services (SPA)</a></p>
+<form id="contact" action="/thanks" method="post">
+  <label>First name <input name="first_name" id="fn"></label>
+  <label>Email <input type="email" name="email" id="em"></label>
+  <label>Phone <input type="tel" name="phone" id="ph"></label>
+  <label>Postal code <input name="postal" id="pc"></label>
+  <label>Password <input type="password" name="pw" id="pw"></label>
+  <label>Card number <input name="cc_number" id="cc"></label>
+  <label>Health conditions <input name="health_conditions" id="hc"></label>
+  <label>How can we help? <textarea name="message" id="msg"></textarea></label>
+  <button type="submit">Send</button>
+</form>
+<form id="quote" action="/quote"><input name="name" placeholder="Your name"><button>Get a quote</button></form>
+<script>
+  document.getElementById('call').addEventListener('click', e => e.preventDefault());
+  document.getElementById('book').addEventListener('click', e => e.preventDefault());
+  document.getElementById('spa').addEventListener('click', e => { e.preventDefault(); history.pushState({}, '', '/services'); document.title = 'Services'; });
+  document.getElementById('contact').addEventListener('submit', e => { e.preventDefault(); document.body.insertAdjacentHTML('beforeend', '<p id="ok">Thanks!</p>'); });
+</script>
+</body></html>

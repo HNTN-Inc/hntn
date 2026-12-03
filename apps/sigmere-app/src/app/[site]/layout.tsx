@@ -31,7 +31,7 @@ export default async function SiteLayout({ children, params }: { children: React
           </select>
         </div>
         <SideNav siteId={site.id} />
-        <div className="mt-auto border-t border-sg-line-soft p-4"><StatusDot tone={tag.tone} label={tag.label} /></div>
+        <a href={`/${site.id}/install`} className="mt-auto block border-t border-sg-line-soft p-4 hover:bg-sg-line-soft"><StatusDot tone={tag.tone} label={tag.label} /></a>
       </aside>
       <div className="min-w-0">
         <header className="flex flex-wrap items-center gap-3 border-b border-sg-line bg-sg-surface px-4 py-3 lg:px-8">

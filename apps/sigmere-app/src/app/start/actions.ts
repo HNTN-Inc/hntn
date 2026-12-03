@@ -22,5 +22,5 @@ export async function createSite(_: unknown, form: FormData): Promise<{ error?: 
     await logError(error ?? new Error("site insert returned nothing"), { app: "sigmere-app", route: "/start", workspaceId: ws as string });
     return { error: "We couldn’t add that website. Try again in a moment." };
   }
-  redirect(`/${site.id}/overview`);
+  redirect(`/${site.id}/install`);
 }

@@ -3,23 +3,27 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3002",
-    "build": "next build",
+    "tag": "node script/build.mjs",
+    "dev": "node script/build.mjs && next dev -p 3002",
+    "build": "node script/build.mjs && next build",
     "start": "next start -p 3002",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "node script/build.mjs && tsc --noEmit && tsc --noEmit -p script",
+    "e2e": "node script/build.mjs && node --experimental-strip-types --no-warnings e2e/run.ts"
   },
   "dependencies": {
     "@hntn/core": "workspace:*",
     "@hntn/sigmere": "workspace:*",
     "next": "15.5.29",
     "react": "19.1.10",
-    "react-dom": "19.1.10"
+    "react-dom": "19.1.10",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "esbuild": "^0.25.0"
   },
   "engines": {
     "node": "22.x"

@@ -25,3 +25,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: ./scripts/test-db.sh
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Tag end-to-end (Chromium + engine + ingest on Postgres)
+        run: |
+          npm install -g playwright@1
+          npx playwright install --with-deps chromium
+          pnpm --filter @hntn/sigmere-tag tag
+          NODE_PATH=$(npm root -g) node --experimental-strip-types --no-warnings apps/sigmere-tag/e2e/run.ts
