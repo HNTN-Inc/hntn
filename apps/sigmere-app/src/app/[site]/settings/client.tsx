@@ -1,0 +1,52 @@
+"use client";
+import { useActionState, useState } from "react";
+import { Button } from "@hntn/sigmere-ui";
+import { saveCrossDomains, saveSpend, type FormState } from "./actions";
+
+const INIT: FormState = { ok: null, message: "" };
+
+export function SpendForm({ siteId, months, platforms, existing }: {
+  siteId: string;
+  months: { value: string; label: string }[];
+  platforms: { key: string; label: string }[];
+  existing: Record<string, Record<string, number>>;
+}) {
+  const [month, setMonth] = useState(months[0]!.value);
+  const [state, action, pending] = useActionState(saveSpend.bind(null, siteId), INIT);
+  const cur = existing[month] ?? {};
+  return (
+    <form action={action} className="flex flex-col gap-3" key={month}>
+      <label className="flex flex-col gap-1 text-sm">
+        <span className="font-medium">Month</span>
+        <select name="month" value={month} onChange={(e) => setMonth(e.target.value)} className="min-h-11 max-w-xs rounded-control border border-sg-line bg-sg-surface px-3">
+          {months.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+        </select>
+      </label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {platforms.map((p) => (
+          <label key={p.key} className="flex flex-col gap-1 text-sm">
+            <span>{p.label}</span>
+            <input name={p.key} inputMode="decimal" defaultValue={cur[p.key] != null ? String(cur[p.key]! / 100) : ""} placeholder="Dollars, like 1500" className="min-h-11 rounded-control border border-sg-line px-3" />
+          </label>
+        ))}
+      </div>
+      <div><Button type="submit" variant="primary" disabled={pending}>{pending ? "Saving…" : "Save spend"}</Button></div>
+      <p role="status" className={`min-h-5 text-sm ${state.ok === false ? "text-sg-danger" : "text-sg-ink-2"}`}>{state.message}</p>
+    </form>
+  );
+}
+
+export function CrossDomainForm({ siteId, domains }: { siteId: string; domains: string[] }) {
+  const [state, action, pending] = useActionState(saveCrossDomains.bind(null, siteId), INIT);
+  return (
+    <form action={action} className="flex flex-col gap-2">
+      <label className="flex flex-col gap-1 text-sm">
+        <span className="font-medium">Other domains you own</span>
+        <span className="text-sg-ink-2">Booking tool or second site, one per line (e.g. yourclinic.janeapp.com).</span>
+        <textarea name="domains" rows={3} defaultValue={domains.join("\n")} className="rounded-control border border-sg-line p-3 font-mono text-sm" />
+      </label>
+      <div><Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save domains"}</Button></div>
+      <p role="status" className={`min-h-5 text-sm ${state.ok === false ? "text-sg-danger" : "text-sg-ink-2"}`}>{state.message}</p>
+    </form>
+  );
+}

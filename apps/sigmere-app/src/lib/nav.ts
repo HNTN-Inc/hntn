@@ -13,6 +13,6 @@ export const NAV = [
   { slug: "ai-changes", label: "AI changes", phase: 6 },
   { slug: "ask", label: "Ask", phase: 5 },
   { slug: "reports", label: "Reports", phase: 7 },
-  { slug: "settings", label: "Settings", phase: 2 },
+  { slug: "settings", label: "Settings", phase: 3 },
 ] as const;
 export type NavSlug = (typeof NAV)[number]["slug"];
