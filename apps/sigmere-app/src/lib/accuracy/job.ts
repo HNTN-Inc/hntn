@@ -79,8 +79,15 @@ export async function reconcileAndScore(admin: SupabaseClient, site: Site, now: 
   for (const m of matches) {
     const t = truth.find((x) => x.id === m.truth_id)!;
     const same = sameAs.get(t.id) ?? null;
-    if (t.matched_lead_id !== m.lead_id || t.match_method !== m.method || t.same_as !== same)
+    if (t.matched_lead_id !== m.lead_id || t.match_method !== m.method || t.same_as !== same) {
       await admin.from("truth_leads").update({ matched_lead_id: m.lead_id, match_method: m.method, same_as: same, reconciled_at: now.toISOString() }).eq("id", t.id);
+      // a test lead sent through the real form reached the CRM / inbox and was matched: the end-to-end test passed
+      if (m.test && t.matched_lead_id !== m.lead_id) {
+        const via = t.source === "inbox" ? "the form's notification email reached the lead inbox" : "it reached your CRM";
+        await admin.from("accuracy_tests").insert({ site_id: site.id, ok: true, trigger: "manual", ran_at: t.ts,
+          detail: `Test lead went end to end: sent through your website form, ${via}, and Sigmere matched it to its own count (by ${m.method === "sg_vid" ? "visitor id" : m.method}).` });
+      }
+    }
   }
 
   // 2. Missed-lead log: settled ground truth that Sigmere didn't count (or threw out)
