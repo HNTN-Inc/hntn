@@ -104,3 +104,18 @@ export async function crawlSite(domain: string, maxPages = 16): Promise<Page[]> 
   }
   return pages;
 }
+
+/**
+ * One page of the site by path (for page-type detection). Same safety rules as the crawl; never fetches
+ * cart, checkout, account or login pages.
+ */
+export async function fetchSitePage(path: string, domain: string): Promise<Page | null> {
+  if (!path.startsWith("/") || SKIP.test(path)) return null;
+  let u: URL;
+  try {
+    u = new URL(path, `https://${bare(domain)}/`);
+  } catch {
+    return null;
+  }
+  return (await fetchPage(u, domain)) ?? (await fetchPage(new URL(path, `https://www.${bare(domain)}/`), domain));
+}

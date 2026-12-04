@@ -134,3 +134,33 @@ Source: the v2 plan pack (kickoff, master plan v2.7, refinement spec) and the "v
 - **Hostname on every event** (`events.hostname`) and the landing host + approximate area on each visit. The Website filter shows when visits come from 2+ hostnames.
 - **Unverified domains.** The tag service queues hostnames that aren't allowed (`unverified_domains`, max 50 per site) and still counts nothing from them. Settings › Tag lists allowed domains and the queue (Add it / Ignore). Visitor cookie: already on the root domain; other root domains use `sg_vid` link decoration. `tag.hintonad.com` is untouched.
 - **New colour tokens** for the dark sidebar (`night-2`, `night-line`, `night-muted`, `night-text`, `badge`, `line-strong`), taken from the canvas.
+
+## v2 refinements, batch 3–4: page types and Journey Map
+
+- **Page types (master plan §3.10).** Detected automatically, in this order:
+  1. the page's CMS template (body class)
+  2. its URL (`sigmere.page_type_auto` and `pages.ts` share one fixture list, `supabase/tests/page_types.json`)
+  3. its content (schema.org types, prices, forms)
+  4. behaviour (where 40%+ of form starts happen)
+
+  The owner corrects a type in Site health › Website › Page types. Corrections are kept, and the nightly job (`/api/jobs/page-types`, pg_cron 05:35) never overwrites them. "—" only for pages nothing could classify.
+- **Journey Map › Drop-off.**
+  - `report_dropoff` groups visitors by the stages they reached and by device, with the evidence for each reason. `journey.ts` turns that into stages, drops, reasons and money.
+  - Each stage counts everyone who got at least that far, so each stage = previous − lost.
+  - A stage that needs a page type nobody visited is left out and named, not shown as a 100% drop.
+  - Reasons are tag-only until Google Ads is connected. They show at 30+ visitors per step. "Not lost, just slower" (back within 7 days, or called) isn't counted in dollars.
+  - Money uses the leak formula: (normal − actual) × entering × later-step rates × customer value.
+    - "Normal" is your own median from earlier months (3+ months with 30+ people), else a network (5+ businesses), PaidMedia or public benchmark.
+    - No normal or no value → no dollars, the count only.
+- **Go deeper:**
+  - compare
+  - 6-month trend with change-log notes
+  - the dollar math in one line
+  - local market (benchmarks or "—" with what unlocks it)
+  - ask
+- **Common paths and Who gets credit:** customers' channels in order, from `report_paths`.
+- **API:** `GET /api/sites/:id/journey-map/dropoff?{filters}`, `GET /api/sites/:id/journey-map/deep?stage=&{filters}`.
+- **Not yet:**
+  - Pro gating: there are no plans in the app yet, so Go deeper is open.
+  - Google Ads reasons (ad/page match, wrong searches, location report).
+  - "See all N" on the Customers "Dropped off" tab (batch 5).
