@@ -8,11 +8,15 @@ One PR per phase, in order. Each gets a preview, a gap list, and John's OK befor
 | 1 | Tag + ingest | Merged |
 | 2 | Onboarding, auto-detect, benchmarks v1 | Merged |
 | 3 | Overview, Leads, Sources, Website, Tracking, tracking check, alerts | Merged |
-| 4 | Google Ads + money loop, GHL outcomes, owner outcome emails | In review |
-| 5 | Journeys, Map, Leaks, Needs you, Insights, Ask | |
-| 6 | Fixes, A/B tests, AI actions, Autopilot, scorecards | |
-| 7 | Agency, reports, sharing, white-label, public free check, sigmere.com | |
-| 8 | Meta CAPI, GBP, Clarity/GSC, first-party collection, call tracking, Stripe, data-driven attribution | Later |
+| 4 | Google Ads + money loop, GHL outcomes, owner outcome emails | Merged |
+| 5 | **Accuracy core** (docs/DIRECTION.md §1): daily reconciliation against ground truth (GHL leads read-only, lead inbox, owner count, test leads), accuracy scorecard + states, missed-lead log, accuracy-drop alert, every number labelled with its accuracy state, conversion uploads and AI gated on `accurate` | Next |
+| 6 | Integration foundation (DIRECTION.md §2): agency workspaces in the UI, API keys, public API v1, Connect flow, webhooks, white-label per connection; Hinton Ad as customer #1; AGENCY-ONBOARDING.md | |
+| 7 | Journeys, Map, Leaks, Needs you, Insights, Ask | |
+| 8 | Fixes, A/B tests, AI actions, Autopilot, scorecards (all gated on accuracy) | |
+| 9 | Reports, sharing, public free check, sigmere.com launch, other agencies | |
+| 10 | Meta CAPI, GBP, Clarity/GSC, first-party collection, call tracking, Stripe, data-driven attribution | Later |
+
+Order changed on Dec 4, 2026 when docs/DIRECTION.md merged. Phases 3 and 4 had already shipped in the original order, so the direction's accuracy core and integration foundation become Phases 5 and 6, and everything after moves down two.
 
 ## Phase 0 decisions
 - **Sign-in lives on app.sigmere.com.** `sigmere.com/login` and `/signup` redirect there, so the session cookie belongs to the app and the marketing site stays static.

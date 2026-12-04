@@ -2,6 +2,8 @@
 
 **Read this before starting Phase 3.** It changes the order of the remaining phases in `docs/PHASES.md`. Phases 0–2 are unchanged.
 
+> Note (Dec 4): Phases 3 and 4 shipped in the original order before this was merged. The table in §3 is kept as written; `docs/PHASES.md` has the order in effect (accuracy core = Phase 5, integration = Phase 6).
+
 ## 1. Accurate data is the product
 Sigmere is only worth anything if its numbers are right. Screens, AI and integrations come second.
 
