@@ -8,7 +8,7 @@ One PR per phase, in order. Each gets a preview, a gap list, and John's OK befor
 | 1 | Tag + ingest | Merged |
 | 2 | Onboarding, auto-detect, benchmarks v1 | Merged |
 | 3 | Overview, Leads, Sources, Website, Tracking, tracking check, alerts | Merged |
-| 4 | Google Ads + money loop, GHL outcomes, owner outcome emails | In review |
+| 4 | Google Ads + money loop, GHL outcomes, owner outcome emails | Merged |
 | 5 | Journeys, Map, Leaks, Needs you, Insights, Ask | |
 | 6 | Fixes, A/B tests, AI actions, Autopilot, scorecards | |
 | 7 | Agency, reports, sharing, white-label, public free check, sigmere.com | |
