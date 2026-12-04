@@ -7,8 +7,8 @@ One PR per phase, in order. Each gets a preview, a gap list, and John's OK befor
 | 0 | Foundations: monorepo, brand kit + tokens, schema `sigmere` + RLS, auth, error logging, Vercel projects + domains | Merged |
 | 1 | Tag + ingest | Merged |
 | 2 | Onboarding, auto-detect, benchmarks v1 | Merged |
-| 3 | Overview, Leads, Sources, Website, Tracking, tracking check, alerts | In review |
-| 4 | Google Ads + money loop, GHL outcomes, owner outcome emails | |
+| 3 | Overview, Leads, Sources, Website, Tracking, tracking check, alerts | Merged |
+| 4 | Google Ads + money loop, GHL outcomes, owner outcome emails | In review |
 | 5 | Journeys, Map, Leaks, Needs you, Insights, Ask | |
 | 6 | Fixes, A/B tests, AI actions, Autopilot, scorecards | |
 | 7 | Agency, reports, sharing, white-label, public free check, sigmere.com | |
@@ -57,3 +57,36 @@ One PR per phase, in order. Each gets a preview, a gap list, and John's OK befor
 - "Send test lead" posts a marked test form through the real collect endpoint, waits for it to land, then removes the test visit (the lead stays as is_test proof, never counted).
 - Alerts run hourly (`compute_alerts`): tag silent, leads down vs 4-week normal, spending with no leads, forms started but never sent, cost per booked job up 25%+; "tag removed" opens from the tracking check. In-app only until RESEND_API_KEY exists.
 - Known gaps: headless phone/desktop check (needs CHECKER_SERVICE_URL), broken links, Google Ads/CRM legs of the test lead, truth gap and keywords (Phase 4), custom date ranges, alert emails, "Needs you" page and money ranking (Phase 5).
+
+## Phase 4 decisions (Google Ads + the money loop, outcomes in)
+- **Google Ads over REST, no SDK** (`packages/sigmere/src/google-ads.ts`). API version is one env var, `GOOGLE_ADS_API_VERSION` (default `v26`). Each account remembers which manager account (MCC) reaches it; `GOOGLE_ADS_LOGIN_CUSTOMER_ID` is only the default.
+- **Tokens never touch a table row or the browser.** Refresh tokens and GHL tokens go into Supabase Vault, named by connection id (`store_connection_secret` / `read_connection_secret`, service role only). `token_ref` just names the secret.
+- **What connecting does:** sign-in gives read access only. Picking the account is read-only. Three things each need an explicit owner click, are logged in `changes` with before/after, and can be undone: creating the *Sigmere · Lead / Booked / Won* conversion actions + turning uploads on ("Stop sending" undoes), turning on auto-tagging, disconnecting.
+- **Sync (every 15 min, pg_cron → pg_net → `/api/jobs/loop`):** campaign spend by day, spend by postal area (FSA), search terms, and `click_view` (gclid → campaign / ad group / keyword / area), which fills keyword + campaign on the visit sources. The first sync pulls 90 days; later ones the last 3. The job's shared secret is created inside Vault and read back by the app with the service role, so there's no extra env var.
+- **Synced spend replaces typed spend** for that platform in every cost figure (`spend_in_range`).
+- **Uploads** (`packages/sigmere/src/loop.ts`, pure + tested):
+  - Never sent: test leads, spam, or duplicates. If one was already sent, it's retracted.
+  - Matching: by click id (gclid/gbraid/wbraid within 90 days) first. Otherwise enhanced conversions with the SHA-256 email/phone, never when the visitor refused consent. With nothing to match, the lead is skipped and the reason stored.
+  - Values: the owner's or the CRM's amount is real and gets sent. Estimates go only if the owner approved estimates.
+  - Each stage is sent once (order id `lead:stage`). A changed won amount is restated. A booked/won job later lost is retracted.
+  - Whole-request failures are retried next run. Rows Google rejects are kept, with Google's reason.
+- **Loop health** (Tracking): match rate, uploads accepted, typical outcome → Google time (goal < 60 min), Google's rejection reasons. A `loop_slipping` alert opens when uploads fail or wait over an hour. The tracking check now scores "results sent back" and "match rate".
+- **Sources:**
+  - Truth gap: Google's conversions vs real leads vs booked, with the likely reason.
+  - Keywords: spend, clicks, Google conversions, real leads, booked.
+  - Search terms that cost money with no conversions, marked as block candidates. One-tap blocking comes in Phase 6.
+- **GoHighLevel** uses a Private Integration token plus location id, pasted by the owner. No marketplace app, so `GHL_CLIENT_ID`/`SECRET` aren't needed.
+  - It reads opportunities only. Won (with amount), lost/abandoned, and booked-like stage names become outcomes.
+  - Matching: the `sg_vid` custom field first, then email/phone hash.
+  - Stages never move backwards except to lost. Sigmere never messages leads.
+- **One-tap owner emails** (Resend) are **off by default**; the owner turns them on in Connections.
+  - Asks go out at 1, 3 and 14 days. After 21 days unanswered, the lead becomes "unknown".
+  - Skipped when a CRM is connected.
+  - Links open a page that changes nothing until the owner presses Save, because mail scanners open links. Tokens are stored hashed.
+- **Known gaps:**
+  - Nothing tested against a live Google Ads account yet. Neurologik (846-616-9301) waits for John's OK, read-only first.
+  - GHL appointments (only opportunity stages are read).
+  - Meta CAPI is Phase 8.
+  - No per-lead "sent to Google" badge on the lead page.
+  - Search-term blocking (Phase 6).
+  - SMS asks are for later.

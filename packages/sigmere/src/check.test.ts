@@ -59,3 +59,13 @@ test("no pages: nothing is scored as passing", () => {
   assert.ok(r.score < 100);
   assert.equal(hasSigmereTag(TAG, KEY), true);
 });
+
+test("results back: off is a problem once connected; a low match rate is flagged", async () => {
+  const { runCheck } = await import("./check.ts");
+  const base = { lastSeenAt: null, consentGap: null, leads90: 0, leadsWithOutcome90: 0, phoneLcpP75: null, seenPaths: [] } as never;
+  const r = runCheck([], { siteKey: "k", domain: "x.ca", crossDomains: [], stats: { ...(base as object), googleAdsConnected: true, loop: { uploadsEnabled: false, sent: 0, failed: 0, leads: 10, matchable: 3 } } as never });
+  const rb = r.items.find((i) => i.code === "results_back")!;
+  const mr = r.items.find((i) => i.code === "match_rate")!;
+  assert.equal(rb.ok, false);
+  assert.equal(mr.ok, false);
+});

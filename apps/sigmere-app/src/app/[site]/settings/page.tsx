@@ -43,7 +43,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ site:
           <Link href={`/start/${siteId}/business`} className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-sg-signal-deep underline underline-offset-4">Edit business facts</Link>
         </Card>
 
-        <Card title="Ad spend" source="You enter it · until ad accounts connect">
+        <Card title="Ad spend" source="You enter it · synced Google Ads spend replaces it">
           <p className="mb-3 text-sm text-sg-ink-2">What you spent on ads each month. Sigmere spreads it over the days of the month to work out cost per lead and per booked job.</p>
           <SpendForm siteId={siteId} months={months} platforms={SPEND_PLATFORMS.map((x) => ({ key: x.key, label: x.label }))} existing={existing} />
         </Card>
@@ -55,8 +55,8 @@ export default async function SettingsPage({ params }: { params: Promise<{ site:
         </Card>
 
         <Card title="Connections">
-          <p className="text-sm text-sg-ink-2">Google Ads, Meta and your CRM.</p>
-          <Link href={`/start/${siteId}/connect`} className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-sg-signal-deep underline underline-offset-4">See connections</Link>
+          <p className="text-sm text-sg-ink-2">Google Ads, GoHighLevel and one-tap outcome emails.</p>
+          <Link href={`/${siteId}/connections`} className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-sg-signal-deep underline underline-offset-4">See connections</Link>
         </Card>
         <Locked title="Team, reports and data export" unlock="Team roles, client links and CSV export arrive with the agency and reports phase." />
       </div>
