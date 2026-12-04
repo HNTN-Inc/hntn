@@ -161,8 +161,9 @@ revoke all on function sigmere.accuracy_leads(uuid, timestamptz), sigmere.accura
   sigmere.miss_context(uuid, text, timestamptz) from public, anon, authenticated;
 grant execute on function sigmere.accuracy_leads(uuid, timestamptz), sigmere.accuracy_sessions(uuid, timestamptz),
   sigmere.miss_context(uuid, text, timestamptz) to service_role;
-revoke all on function sigmere.accuracy_gate(uuid) from public, anon;
-grant execute on function sigmere.accuracy_gate(uuid) to authenticated, service_role;
+-- service role only: a signed-in user must not learn another business's state by guessing a site id
+revoke all on function sigmere.accuracy_gate(uuid) from public, anon, authenticated;
+grant execute on function sigmere.accuracy_gate(uuid) to service_role;
 
 -- ---------------------------------------------------------------------------
 -- Schedule: hourly, pg_cron asks the app to pull ground truth, reconcile and score (pg_net + Vault secret).

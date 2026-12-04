@@ -69,6 +69,11 @@ do $$ begin
     if sqlerrm <> 'not allowed' then raise; end if;
   end;
   begin
+    perform sigmere.accuracy_gate(gen_random_uuid());
+    raise exception 'accuracy_gate callable by users';
+  exception when insufficient_privilege then null;
+  end;
+  begin
     perform sigmere.accuracy_leads(gen_random_uuid(), now());
     raise exception 'accuracy_leads callable by users';
   exception when insufficient_privilege then null;
