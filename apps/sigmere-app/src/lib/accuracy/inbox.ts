@@ -13,7 +13,16 @@ export function newInboxToken() {
   return [...b].map((x) => a[x % a.length]).join("");
 }
 
-interface Received { id: string; to?: string[]; from?: string; subject?: string; text?: string | null; html?: string | null; created_at?: string }
+interface Received {
+  id: string; to?: string[]; cc?: string[] | null; bcc?: string[] | null; received_for?: string | string[] | null;
+  from?: string; subject?: string; text?: string | null; html?: string | null; created_at?: string;
+}
+
+/** Every address the email was delivered to. A BCC copy never shows the inbox in "to", only in bcc / received_for. */
+export function recipients(m: Pick<Received, "to" | "cc" | "bcc" | "received_for">): string[] {
+  const rf = m.received_for == null ? [] : Array.isArray(m.received_for) ? m.received_for : [m.received_for];
+  return [...(m.to ?? []), ...(m.cc ?? []), ...(m.bcc ?? []), ...rf].filter((a): a is string => typeof a === "string");
+}
 
 /**
  * One inbound email → one ground-truth lead (hashes only). The email itself is never stored; Resend keeps it
@@ -25,14 +34,14 @@ export async function receiveInboxEmail(admin: SupabaseClient, emailId: string) 
   const res = await fetch(`https://api.resend.com/emails/receiving/${encodeURIComponent(emailId)}`, { headers: { authorization: `Bearer ${key}` } });
   if (!res.ok) throw new Error(`Resend receiving ${res.status}`);
   const m = (await res.json()) as Received;
-  const tokens = (m.to ?? [])
+  const tokens = recipients(m)
     .map((a) => (a.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+/i)?.[0] ?? "").toLowerCase())
     .filter((a) => !INBOX_DOMAIN || a.endsWith(`@${INBOX_DOMAIN.toLowerCase()}`) || a.endsWith(".resend.app"))
     .map((a) => a.split("@")[0]!.replace(/^leads\+/, ""));
   if (!tokens.length) return { ok: false, reason: "not addressed to a lead inbox" };
   const { data: site } = await admin.from("sites").select("id, domain").in("inbox_token", tokens).limit(1).maybeSingle();
   if (!site) return { ok: false, reason: "no site owns this address" };
-  const p = await parseInboxEmail({ from: m.from ?? "", to: m.to ?? [], subject: m.subject ?? "", text: m.text, html: m.html, siteDomain: site.domain as string });
+  const p = await parseInboxEmail({ from: m.from ?? "", to: recipients(m), subject: m.subject ?? "", text: m.text, html: m.html, siteDomain: site.domain as string });
   const at = m.created_at ?? new Date().toISOString();
   if (p.kind === "forwarding_confirmation") {
     await admin.from("sites").update({ inbox_confirm: { ...p.confirm, at }, inbox_last_at: at }).eq("id", site.id);

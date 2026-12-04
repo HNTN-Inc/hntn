@@ -175,3 +175,14 @@ test("webhook signatures: valid, tampered, stale", async () => {
   assert.equal(await verifySvix(secret, h(sig), body + " ", now.getTime()), false);
   assert.equal(await verifySvix(secret, h(sig, String(Number(ts) - 600)), body, now.getTime()), false);
 });
+
+test("a test lead sent through the real form, arriving by inbox, is a test pass, not a lead or a miss", () => {
+  const leads = [L({ id: "t", visitor_id: "vt", is_test: true }), L({ id: "r", visitor_id: "vr" })];
+  const truth = [T({ id: "x", source: "inbox", sg_vid: "vt" }), T({ id: "y", source: "inbox", sg_vid: "vr", ts: "2026-12-03T14:01:00Z" })];
+  const m = reconcile(truth, leads);
+  assert.deepEqual(m.map((x) => [x.truth_id, x.lead_id, !!x.test]).sort(), [["x", "t", true], ["y", "r", false]]);
+  const s = sc({ truth, matches: m, leads });
+  assert.deepEqual([s.truth, s.captured, s.leads], [1, 1, 1], "the test counts nowhere in the scorecard");
+  // without a visitor id, a test lead never soaks up a real email by time alone
+  assert.equal(reconcile([T({ source: "inbox" })], [L({ is_test: true, visitor_id: null })])[0]!.test, undefined);
+});

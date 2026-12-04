@@ -42,6 +42,9 @@ export interface Match {
   method: MatchMethod | null;
   /** The matched Sigmere lead was thrown out as spam or merged as a duplicate. Counts as a miss. */
   discarded: "spam" | "duplicate" | null;
+  /** A CRM contact or inbox email that is one of Sigmere's own test leads (?sg_test=1 on the real form):
+   *  proof the test went end to end, never a real lead or a miss. */
+  test?: boolean;
 }
 
 const MIN = 60_000;
@@ -111,6 +114,19 @@ export function reconcile(truth: TruthLead[], leads: SgLead[]): Match[] {
     for (const [m, f] of tries) {
       hit = best(pool.filter((l) => free(t.source, l) && inHashWindow(l) && f(l)));
       if (hit) { method = m; break; }
+    }
+    // Not a real lead? It may be a test lead sent through the real form, reaching the CRM or inbox.
+    if (!hit && t.source !== "test") {
+      const tests = leads.filter((l) => l.is_test && free(t.source, l) && inHashWindow(l));
+      for (const [m, f] of tries) {
+        hit = best(tests.filter(f));
+        if (hit) { method = m; break; }
+      }
+      if (hit) {
+        take(t.source, hit.id);
+        out.push({ truth_id: t.id, lead_id: hit.id, method, discarded: null, test: true });
+        continue;
+      }
     }
     if (!hit && !t.sg_vid && !t.email_sha256 && !t.phone_sha256) {
       const near = pool.filter(
@@ -223,8 +239,8 @@ export function scorecard(p: {
   now: Date;
 }): Scorecard {
   const real = p.leads.filter((l) => !l.is_test && !l.is_spam && !l.dedupe_of);
-  const { kept } = dedupeTruth(p.truth.filter((t) => t.source !== "test" && t.source !== "owner"));
   const m = new Map(p.matches.map((x) => [x.truth_id, x]));
+  const { kept } = dedupeTruth(p.truth.filter((t) => t.source !== "test" && t.source !== "owner" && !m.get(t.id)?.test));
   const ok = (t: TruthLead) => {
     const x = m.get(t.id);
     return !!x?.lead_id && !x.discarded;
