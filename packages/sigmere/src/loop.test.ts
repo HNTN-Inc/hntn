@@ -102,3 +102,11 @@ test("google-ads helpers", () => {
   assert.equal(googleAdsEnv({ GOOGLE_ADS_DEVELOPER_TOKEN: "d", GOOGLE_OAUTH_CLIENT_ID: "c", GOOGLE_OAUTH_CLIENT_SECRET: "s", GOOGLE_ADS_LOGIN_CUSTOMER_ID: "951-192-9411" }).env!.loginCustomerId, "9511929411");
   assert.equal(adsErrorMessage({ error: { message: "x", details: [{ errors: [{ message: "Auth failed", errorCode: { authorizationError: "USER_PERMISSION_DENIED" } }] }] } }), "Auth failed (USER_PERMISSION_DENIED)");
 });
+
+test("days are in the account's time zone", async () => {
+  const { dayIn, lastDays } = await import("./google-ads.ts");
+  const t = new Date("2026-12-04T01:43:00Z"); // 5:43 pm Dec 3 in Vancouver
+  assert.equal(dayIn(t, "America/Vancouver"), "2026-12-03");
+  assert.equal(dayIn(t, null), "2026-12-04");
+  assert.deepEqual(lastDays(t, 3, "America/Vancouver"), ["2026-12-03", "2026-12-02", "2026-12-01"]);
+});
