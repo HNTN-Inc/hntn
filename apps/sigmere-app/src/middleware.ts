@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@hntn/core/supabase/middleware";
 
-const PUBLIC = ["/login", "/signup", "/auth", "/setup", "/o", "/api/jobs"];
+const PUBLIC = ["/login", "/signup", "/auth", "/setup", "/o", "/api/jobs", "/api/inbound"];
 
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;

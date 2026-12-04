@@ -6,6 +6,8 @@ import { siteDetail } from "@/lib/site-detail";
 import { latestChecks } from "@/lib/report";
 import { Empty, Locked, PageTitle, SEVERITY_LABEL, Table, Td } from "@/components/report";
 import { TrackingActions } from "./client";
+import { AccuracyCard, MissedLog, type MissedRow } from "./accuracy";
+import type { Scorecard } from "@hntn/sigmere/accuracy";
 
 export const dynamic = "force-dynamic";
 
@@ -54,13 +56,18 @@ export default async function TrackingPage({ params }: { params: Promise<{ site:
   const site = await siteDetail(siteId);
   if (!site) notFound();
   const db = await supabaseServer();
-  const [checks, { data: activity }, { data: testLeads }, { data: health }, { data: gads }] = await Promise.all([
+  const [checks, { data: activity }, { data: testLeads }, { data: health }, { data: gads }, { data: acc }, { data: missed }, { data: canEdit }, { data: st }] = await Promise.all([
     latestChecks(siteId, 10),
     db.rpc("tag_activity", { p_site: siteId }),
     db.from("leads").select("ts").eq("site_id", siteId).eq("is_test", true).order("ts", { ascending: false }).limit(1),
     db.rpc("loop_health", { p_site: siteId, p_days: 30 }),
     db.from("connections").select("status, config").eq("site_id", siteId).eq("provider", "google_ads").maybeSingle(),
+    db.from("accuracy_days").select("day, metrics").eq("site_id", siteId).order("day", { ascending: false }).limit(1).maybeSingle(),
+    db.from("missed_leads").select("id, ts, cause, status, note, truth_leads(source)").eq("site_id", siteId).gte("ts", new Date(Date.now() - 30 * 86_400_000).toISOString()).order("ts", { ascending: false }).limit(50),
+    db.rpc("can_edit", { ws: site.workspace_id }),
+    db.from("sites").select("accuracy_state").eq("id", siteId).single(),
   ]);
+  const missedRows: MissedRow[] = (missed ?? []).map((m) => ({ id: m.id as string, ts: m.ts as string, cause: m.cause as string, status: m.status as string, note: m.note as string | null, source: (m.truth_leads as unknown as { source: string } | null)?.source ?? "" }));
   const h = health as LoopHealthData | null;
   const uploadsOn = !!(gads?.config as { uploads_enabled?: boolean } | undefined)?.uploads_enabled;
   const check = checks[0];
@@ -73,6 +80,10 @@ export default async function TrackingPage({ params }: { params: Promise<{ site:
   return (
     <>
       <PageTitle title="Tracking" sub="Is every lead being counted? Sigmere checks your site and its own tag." />
+      <div id="accuracy" className="mb-4 grid scroll-mt-4 gap-4 lg:grid-cols-[1.4fr_1fr]">
+        <AccuracyCard state={(st?.accuracy_state as "checking" | "accurate" | "degraded") ?? "checking"} card={(acc?.metrics as Scorecard | undefined) ?? null} day={(acc?.day as string | undefined) ?? null} timezone={site.timezone} />
+        <MissedLog rows={missedRows} timezone={site.timezone} canEdit={!!canEdit} />
+      </div>
       <div className="grid gap-4 lg:grid-cols-[1fr_1.4fr]">
         <Card title="Tracking score" source={check ? `Checked ${new Date(check.run_at).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: site.timezone })}` : "Not checked yet"}>
           <div className="flex items-baseline gap-2">

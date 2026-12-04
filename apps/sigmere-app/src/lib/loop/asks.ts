@@ -5,7 +5,7 @@ import { askDue, askEmail, newAskToken } from "@hntn/sigmere/outcomes";
 
 const APP = process.env.NEXT_PUBLIC_APP_URL ?? "https://app.sigmere.com";
 
-async function sendEmail(to: string, m: { subject: string; html: string; text: string }) {
+export async function sendEmail(to: string, m: { subject: string; html: string; text: string }) {
   const key = process.env.RESEND_API_KEY;
   if (!key) throw new Error("RESEND_API_KEY missing");
   const res = await fetch("https://api.resend.com/emails", {
@@ -17,7 +17,7 @@ async function sendEmail(to: string, m: { subject: string; html: string; text: s
 }
 
 /** Owners of the site's workspace (their sign-in emails). */
-async function ownerEmails(admin: SupabaseClient, workspaceId: string) {
+export async function ownerEmails(admin: SupabaseClient, workspaceId: string) {
   const { data: members } = await admin.from("members").select("user_id").eq("workspace_id", workspaceId).eq("role", "owner");
   const out: string[] = [];
   for (const m of members ?? []) {

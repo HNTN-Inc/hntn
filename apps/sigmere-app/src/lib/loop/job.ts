@@ -26,7 +26,8 @@ export async function runLoopJob(admin: SupabaseClient, opts: { siteId?: string;
         const { ads } = await adsFor(admin, conn.id);
         const synced = await syncAds(admin, conn, ads);
         const { data: site } = await admin.from("sites").select("estimate_approved").eq("id", conn.site_id).single();
-        const results = await sendResults(admin, conn, ads, { estimateApproved: !!site?.estimate_approved });
+        const { data: accuracyOk } = await admin.rpc("accuracy_gate", { p_site: conn.site_id });
+        const results = await sendResults(admin, conn, ads, { estimateApproved: !!site?.estimate_approved, accuracyOk: accuracyOk === true });
         await admin.from("connections").update({ last_sync_at: new Date().toISOString(), last_error: null }).eq("id", conn.id);
         report[`google_ads:${c.site_id}`] = { ...synced, ...results };
       }

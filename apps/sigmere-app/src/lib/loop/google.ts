@@ -178,7 +178,11 @@ async function upsertChunks(admin: SupabaseClient, table: string, rows: Record<s
 // ---------------------------------------------------------------------------
 // Send results back: uploads + adjustments, recorded row by row
 // ---------------------------------------------------------------------------
-export async function sendResults(admin: SupabaseClient, conn: AdsConnection, ads: GoogleAds, opts: { estimateApproved: boolean; now?: Date }) {
+/**
+ * opts.accuracyOk = the accuracy gate (DIRECTION.md). While closed, nothing new or restated goes to Google;
+ * taking back junk that was already sent still happens, because that only makes Google's numbers more correct.
+ */
+export async function sendResults(admin: SupabaseClient, conn: AdsConnection, ads: GoogleAds, opts: { estimateApproved: boolean; accuracyOk?: boolean; now?: Date }) {
   const now = opts.now ?? new Date();
   const cfg = conn.config;
   if (!cfg.uploads_enabled || !cfg.actions?.lead || !cfg.actions.booked || !cfg.actions.won) return { sent: 0, failed: 0, retracted: 0, skipped: 0 };
@@ -189,7 +193,10 @@ export async function sendResults(admin: SupabaseClient, conn: AdsConnection, ad
   if (!leads.length) return { sent: 0, failed: 0, retracted: 0, skipped: 0 };
   const { data: prior } = await admin.from("conversion_uploads").select("lead_id, action, kind, status, value_cents").eq("site_id", conn.site_id).eq("platform", "google_ads");
   const approved = new Set(opts.estimateApproved ? leads.filter((l) => l.value_state === "local_estimate").map((l) => l.lead_id) : []);
-  const plan = planLoop(leads, (prior ?? []) as PriorUpload[], { now, approvedEstimates: approved });
+  const full = planLoop(leads, (prior ?? []) as PriorUpload[], { now, approvedEstimates: approved });
+  const gated = opts.accuracyOk === false;
+  const plan = gated ? { ...full, uploads: [], adjustments: full.adjustments.filter((a) => a.kind === "retract") } : full;
+  const held = gated ? full.uploads.length + full.adjustments.filter((a) => a.kind !== "retract").length : 0;
   const ctx = { actions: cfg.actions as Record<UploadStage, string>, currency: cfg.currency ?? "CAD", leads: new Map(leads.map((l) => [l.lead_id, l])) };
   const cid = cfg.customer_id!;
   const login = cfg.login_customer_id ?? null;
@@ -243,5 +250,5 @@ export async function sendResults(admin: SupabaseClient, conn: AdsConnection, ad
       };
     }));
   }
-  return { sent, failed, retracted, skipped: plan.skipped.length };
+  return { sent, failed, retracted, skipped: plan.skipped.length, held };
 }

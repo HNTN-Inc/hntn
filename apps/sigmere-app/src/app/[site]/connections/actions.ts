@@ -7,6 +7,7 @@ import { siteDetail } from "@/lib/site-detail";
 import { adsFor, createSigmereActions, readCustomer, readSigmereActions, setAutoTagging, type AdsConfig } from "@/lib/loop/google";
 import { verifyGhl } from "@/lib/loop/ghl";
 import { runLoopJob } from "@/lib/loop/job";
+import { INBOX_DOMAIN, newInboxToken } from "@/lib/accuracy/inbox";
 
 type Result = { ok: boolean; message: string };
 
@@ -131,4 +132,23 @@ export async function setOwnerEmails(siteId: string, on: boolean): Promise<Resul
   if (!g) return denied;
   await g.admin.from("sites").update({ outcome_emails: on }).eq("id", siteId);
   return done(siteId, on ? "On. You'll get one short email per lead, a day after it comes in." : "Off.");
+}
+
+/** Lead inbox: a private address to copy website form notifications to. Ground truth for the accuracy check. */
+export async function createInbox(siteId: string): Promise<Result> {
+  const g = await guard(siteId);
+  if (!g) return denied;
+  if (!INBOX_DOMAIN) return { ok: false, message: "The lead inbox isn't switched on in Sigmere yet (SIGMERE_INBOX_DOMAIN)." };
+  const { data: s } = await g.admin.from("sites").select("inbox_token").eq("id", siteId).single();
+  if (s?.inbox_token) return done(siteId, "Your address is ready.");
+  await g.admin.from("sites").update({ inbox_token: newInboxToken() }).eq("id", siteId);
+  await g.admin.from("changes").insert({ site_id: siteId, actor: "user", approved_by: g.user.id, kind: "connection", summary: "Created the lead inbox address for checking lead counts." });
+  return done(siteId, "Created. Copy it into your form's notification settings.");
+}
+
+export async function setOwnerCounts(siteId: string, on: boolean): Promise<Result> {
+  const g = await guard(siteId);
+  if (!g) return denied;
+  await g.admin.from("sites").update({ owner_counts_on: on }).eq("id", siteId);
+  return done(siteId, on ? "On. You'll get one short email each Monday." : "Off.");
 }

@@ -6,7 +6,7 @@ const REQUIRED = ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "
 /** Optional integrations: shown as set / not set so setup can be checked without reading any value. */
 const OPTIONAL = [
   "GOOGLE_ADS_DEVELOPER_TOKEN", "GOOGLE_ADS_LOGIN_CUSTOMER_ID", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET",
-  "RESEND_API_KEY", "SIGMERE_EMAIL_FROM", "GOOGLE_PLACES_API_KEY", "ANTHROPIC_API_KEY",
+  "RESEND_API_KEY", "SIGMERE_EMAIL_FROM", "SIGMERE_INBOX_DOMAIN", "RESEND_WEBHOOK_SECRET", "GOOGLE_PLACES_API_KEY", "ANTHROPIC_API_KEY",
 ];
 
 /** Shown when the app is deployed without its Supabase settings. Names only, never values. */
