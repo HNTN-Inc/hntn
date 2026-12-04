@@ -219,3 +219,31 @@ export function DeepPanel({ title, compare, trend, notes, math, market, ask, onC
     </section>
   );
 }
+
+/**
+ * Overview's small drop-off chart: one bar per stage (height ∝ people), the number lost under each,
+ * and an amber outline on the step that costs the most. The list is the accessible equivalent.
+ */
+export function MiniFlow({ data }: { data: Dropoff }) {
+  const max = data.stages[0]?.n || 1;
+  const worst = data.costliest !== null ? data.drops[data.costliest]?.from ?? null : null;
+  return (
+    <ol className="m-0 grid list-none gap-2 p-0" style={{ gridTemplateColumns: `repeat(${data.stages.length}, minmax(0, 1fr))` }}>
+      {data.stages.map((s, i) => (
+        <li key={s.key} className="flex min-w-0 flex-col items-stretch gap-1 text-center">
+          <div className="flex h-24 items-end">
+            <div
+              aria-hidden
+              className={cx("w-full rounded", i === data.stages.length - 1 ? "bg-sg-signal-deep" : "bg-sg-signal", worst === i && "outline outline-2 outline-offset-2 outline-sg-leak")}
+              style={{ height: `${Math.max(4, Math.round((s.n / max) * 96))}px` }}
+            />
+          </div>
+          <span className={cx("font-mono text-xs tabular-nums", i === 0 ? "text-sg-ink" : "text-sg-leak-text")}>
+            {i === 0 ? n(s.n) : `−${n(Math.max(0, data.stages[i - 1]!.n - s.n))}`}
+          </span>
+          <span className="truncate text-xs text-sg-ink-2" title={s.label}>{s.label}<span className="sr-only">: {n(s.n)} people</span></span>
+        </li>
+      ))}
+    </ol>
+  );
+}

@@ -47,6 +47,9 @@ export interface JourneyData {
   googleAds: boolean;
   /** "clicked Search – Langley" / "came from your ads" / "visited" */
   who: string;
+  /** the normal rate per stage and the customer value used for dollars (reused for per-campaign / per-area drop-offs) */
+  healthy: Record<string, Healthy | null>;
+  value: { cents: number; label: string; estimated: boolean } | null;
 }
 
 export async function journeyData(site: SiteDetail, range: DateRange, pf: PF, who: string): Promise<JourneyData> {
@@ -74,11 +77,19 @@ export async function journeyData(site: SiteDetail, range: DateRange, pf: PF, wh
     const b = benchHealthy(bench, place, key);
     healthy[key] = pickHealthy([own, b].filter(Boolean) as (Healthy & { reference?: boolean })[]);
   }
-  const dropoff = buildDropoff(raw, {
-    kind, days: range.days, healthy,
-    value: value ? { cents: value.cents, label: value.label, estimated: value.state !== "real" } : null,
-  });
-  return { dropoff, monthly, bench, valueLabel: value?.label ?? null, googleAds: conn?.status === "active", who };
+  const v = value ? { cents: value.cents, label: value.label, estimated: value.state !== "real" } : null;
+  const dropoff = buildDropoff(raw, { kind, days: range.days, healthy, value: v });
+  return { dropoff, monthly, bench, valueLabel: value?.label ?? null, googleAds: conn?.status === "active", who, healthy, value: v };
+}
+
+/**
+ * The drop-off for a slice (one campaign, one area) with the site's own normal rates and customer value,
+ * so the dollars are comparable with the site-wide Journey Map. One query per slice.
+ */
+export async function sliceDropoff(site: SiteDetail, range: DateRange, pf: PF, base: Pick<JourneyData, "healthy" | "value">): Promise<Dropoff> {
+  const kind = kindOfIndustry(site.industry);
+  const raw = await rawDropoff(site.id, range.from, range.to, pf, kind);
+  return buildDropoff(raw, { kind, days: range.days, healthy: base.healthy, value: base.value });
 }
 
 export interface DeepData {
@@ -132,3 +143,16 @@ export async function deepData(site: SiteDetail, data: JourneyData, dropIdx: num
   }
   return { compare, trend, notes, math, market };
 }
+
+/** Where each reason's action goes. Every link keeps the filters. */
+export const REASON_ACTION: Record<string, string> = {
+  slow_phone: "site-health?tab=website#speed",
+  outside: "sources?tab=map",
+  bot: "site-health?tab=tracking",
+  low_scroll: "fix-list?tab=todo",
+  broken: "site-health?tab=website#clicks",
+  price_hunt: "fix-list?tab=todo",
+  field_quit: "site-health?tab=website#forms",
+  booking_issue: "site-health?tab=tracking",
+};
+

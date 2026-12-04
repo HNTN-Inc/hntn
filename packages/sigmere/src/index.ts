@@ -14,3 +14,6 @@ export * from "./report.ts";
 export * from "./filters.ts";
 export * from "./pages.ts";
 export * from "./journey.ts";
+export * from "./customers.ts";
+export * from "./fixlist.ts";
+export * from "./areas.ts";

@@ -7,9 +7,10 @@ import { supabaseServer } from "@hntn/core/supabase/server";
 import { siteDetail, type SiteDetail } from "@/lib/site-detail";
 import { tabOf } from "@/lib/nav";
 import { pageFilters } from "@/lib/filters";
-import { deepData, journeyData } from "@/lib/journey";
+import { deepData, journeyData, REASON_ACTION as ACTION } from "@/lib/journey";
 import { PageHeader } from "@/components/PageHeader";
 import { Empty, Table, Td } from "@/components/report";
+import { visitorLabel } from "@/lib/customers";
 
 export const dynamic = "force-dynamic";
 
@@ -21,17 +22,6 @@ const L = ({ href, className, children, ...rest }: { href: string; className?: s
   <Link href={href} className={className} aria-current={rest["aria-current"]} aria-label={rest["aria-label"]}>{children}</Link>
 );
 
-/** Where each reason's action goes. Every link keeps the filters. */
-const ACTION: Record<string, string> = {
-  slow_phone: "site-health?tab=website#speed",
-  outside: "sources?tab=map",
-  bot: "site-health?tab=tracking",
-  low_scroll: "fix-list?tab=todo",
-  broken: "site-health?tab=website#clicks",
-  price_hunt: "fix-list?tab=todo",
-  field_quit: "site-health?tab=website#forms",
-  booking_issue: "site-health?tab=tracking",
-};
 
 export default async function JourneyMapPage({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<SP> }) {
   const { site: siteId } = await params;
@@ -92,7 +82,11 @@ async function DropoffTab({ site, sp }: { site: SiteDetail; sp: SP }) {
   }
 
   const raw = Number(one(sp.drop));
-  const selected = Number.isInteger(raw) && d.drops[raw] ? raw : d.costliest ?? 0;
+  // ?stage=<key> (from a customer's journey) selects the drop into that step, or the next one this site has
+  const stageKeys = ["landed", "stayed", "saw_service", "saw_product", "saw_pricing", "added", "checkout", "started", "done"];
+  const want = one(sp.stage);
+  const byStage = want ? d.drops.findIndex((x) => stageKeys.indexOf(x.toKey) >= stageKeys.indexOf(want)) : -1;
+  const selected = Number.isInteger(raw) && d.drops[raw] ? raw : byStage >= 0 ? byStage : d.costliest ?? 0;
   const drop = d.drops[selected];
   const deep = one(sp.deep) === "1" && drop ? await deepData(site, data, selected, site.currency) : null;
   const place = { industry: site.industry, city: site.city, region: site.region, country: site.country };
@@ -190,19 +184,22 @@ function People({ drop, siteId, sp }: { drop: Drop; siteId: string; sp: SP }) {
           const body = (
             <>
               <span className="flex justify-between text-[13px]">
-                <b>Visitor #{p.visitor_id.slice(0, 6)}</b>
+                <b>{visitorLabel(p.visitor_id)}</b>
                 <span className="text-sg-muted">{new Date(p.at).toLocaleDateString("en-CA", { month: "short", day: "numeric" })}</span>
               </span>
               <span className="truncate text-[13px] text-sg-ink-2">{p.path.length ? p.path.join(" → ") : "—"}</span>
-              {p.lead_id ? <span className="text-[13px] font-semibold text-sg-signal">Open journey →</span> : null}
+              <span className="text-[13px] font-semibold text-sg-signal">Open journey →</span>
             </>
           );
-          return p.lead_id ? (
-            <Link key={p.visitor_id} href={withFilters(`/${siteId}/customers/${p.lead_id}`, sp)} className="flex flex-col gap-0.5 border-t border-sg-line-soft py-3 text-sg-ink no-underline">{body}</Link>
-          ) : (
-            <div key={p.visitor_id} className="flex flex-col gap-0.5 border-t border-sg-line-soft py-3">{body}</div>
+          return (
+            <Link key={p.visitor_id} href={withFilters(`/${siteId}/customers/${p.lead_id ?? `v-${encodeURIComponent(p.visitor_id)}`}`, sp)} className="flex flex-col gap-0.5 border-t border-sg-line-soft py-3 text-sg-ink no-underline">{body}</Link>
           );
         })
+      )}
+      {["done", "checkout"].includes(drop.toKey) && drop.lost > drop.examples.length && (
+        <Link href={withFilters(`/${siteId}/customers?tab=dropped`, sp)} className="inline-flex min-h-11 items-center text-sm font-medium text-sg-signal-deep underline underline-offset-4">
+          See all who started and left
+        </Link>
       )}
       <p className="pt-1 text-xs text-sg-muted">Visitors stay anonymous until they give their details.</p>
     </div>

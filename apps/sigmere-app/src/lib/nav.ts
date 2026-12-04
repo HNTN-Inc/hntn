@@ -28,6 +28,13 @@ export const TABS = {
     { key: "paths", label: "Common paths" },
     { key: "credit", label: "Who gets credit" },
   ],
+  customers: [
+    { key: "all", label: "All" },
+    { key: "paid", label: "Paid" },
+    { key: "booked", label: "Booked" },
+    { key: "waiting", label: "Waiting" },
+    { key: "dropped", label: "Dropped off" },
+  ],
   "fix-list": [
     { key: "todo", label: "To do" },
     { key: "live", label: "Live fixes" },
