@@ -1,66 +1,59 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { withFilters } from "@hntn/sigmere";
 
-const RANGE_PAGES = ["overview", "leads", "sources", "website"];
-
-/** Date range (7/30/90 + compare) and the Simple/Detailed switch, kept in the URL so links share the view. */
-export function TopControls() {
+/** Site switcher (sidebar top): name + business line, opens a list of your sites. Stays on the same page and filters. */
+export function SiteSwitcher({ sites, current, sub }: { sites: { id: string; domain: string }[]; current: string; sub: string }) {
   const path = usePathname();
   const sp = useSearchParams();
-  const page = path.split("/")[2] ?? "";
-  if (!RANGE_PAGES.includes(page)) return null;
-  const href = (k: string, v: string | null) => {
-    const q = new URLSearchParams(sp.toString());
-    if (v === null) q.delete(k);
-    else q.set(k, v);
-    const s = q.toString();
-    return s ? `${path}?${s}` : path;
-  };
-  const range = sp.get("range") ?? "30";
-  const compare = sp.get("compare") === "1";
-  const detailed = sp.get("view") === "detailed";
-  const pill = (on: boolean) =>
-    `inline-flex min-h-11 items-center rounded-control px-3 text-sm ${on ? "bg-sg-signal-tint font-semibold text-sg-signal-deep" : "text-sg-ink-2 hover:bg-sg-line-soft"}`;
-
+  const page = path.split("/")[2] ?? "overview";
+  const me = sites.find((s) => s.id === current);
+  const box = "flex min-h-11 w-full items-center justify-between rounded-button border border-sg-night-line bg-sg-night-2 px-2.5 py-2 text-left text-white";
+  const label = (
+    <span className="min-w-0">
+      <span className="block truncate text-sm font-semibold">{me?.domain}</span>
+      <span className="block truncate text-xs text-sg-night-muted">{sub}</span>
+    </span>
+  );
+  if (sites.length < 2) return <div className={box}>{label}</div>;
   return (
-    <div className="flex flex-wrap items-center gap-1">
-      <nav aria-label="Date range" className="flex gap-1">
-        {["7", "30", "90"].map((r) => (
-          <Link key={r} href={href("range", r === "30" ? null : r)} aria-current={range === r ? "true" : undefined} className={pill(range === r)}>
-            {r} days
-          </Link>
+    <details className="group relative">
+      <summary className={`${box} cursor-pointer list-none`} aria-label={`Site: ${me?.domain}. Switch site`}>
+        {label}
+        <span aria-hidden className="ml-2">▾</span>
+      </summary>
+      <ul className="absolute inset-x-0 top-full z-30 mt-1 max-h-80 overflow-y-auto rounded-button border border-sg-night-line bg-sg-night-2 p-1 shadow-lg">
+        {sites.map((s) => (
+          <li key={s.id}>
+            <Link href={withFilters(`/${s.id}/${page}`, new URLSearchParams(sp.toString()))} aria-current={s.id === current ? "page" : undefined}
+              className={`flex min-h-11 items-center rounded-control px-2.5 text-sm ${s.id === current ? "font-semibold text-white" : "text-sg-night-text hover:bg-sg-ink"}`}>
+              {s.domain}
+            </Link>
+          </li>
         ))}
-      </nav>
-      <Link href={href("compare", compare ? null : "1")} aria-pressed={compare} className={pill(compare)}>
-        Compare
-      </Link>
-      {page === "overview" && (
-        <nav aria-label="Detail level" className="ml-1 flex gap-1 border-l border-sg-line pl-2">
-          <Link href={href("view", null)} aria-current={!detailed ? "true" : undefined} className={pill(!detailed)}>Simple</Link>
-          <Link href={href("view", "detailed")} aria-current={detailed ? "true" : undefined} className={pill(detailed)}>Detailed</Link>
-        </nav>
-      )}
-    </div>
+      </ul>
+    </details>
   );
 }
 
-export function SiteSwitcher({ sites, current }: { sites: { id: string; domain: string }[]; current: string }) {
-  const router = useRouter();
+/** Overview's Simple / Detailed switch (kept in the URL). */
+export function DetailSwitch() {
   const path = usePathname();
-  const page = path.split("/")[2] ?? "overview";
+  const sp = useSearchParams();
+  const detailed = sp.get("view") === "detailed";
+  const href = (v: string | null) => {
+    const q = new URLSearchParams(sp.toString());
+    if (v) q.set("view", v);
+    else q.delete("view");
+    const s = q.toString();
+    return s ? `${path}?${s}` : path;
+  };
+  const pill = (on: boolean) => `inline-flex min-h-10 items-center rounded-control px-3 text-sm ${on ? "bg-sg-surface font-semibold text-sg-ink shadow-sm" : "text-sg-muted"}`;
   return (
-    <>
-      <label htmlFor="site-switch" className="sr-only">Site</label>
-      <select
-        id="site-switch"
-        value={current}
-        onChange={(e) => router.push(`/${e.target.value}/${page}`)}
-        className="min-h-11 w-full rounded-control border border-sg-line bg-sg-surface px-3 text-sm"
-        disabled={sites.length < 2}
-      >
-        {sites.map((s) => <option key={s.id} value={s.id}>{s.domain}</option>)}
-      </select>
-    </>
+    <nav aria-label="Detail level" className="flex gap-1 rounded-button bg-sg-line-soft p-[3px]">
+      <Link href={href(null)} aria-current={!detailed ? "true" : undefined} className={pill(!detailed)}>Simple</Link>
+      <Link href={href("detailed")} aria-current={detailed ? "true" : undefined} className={pill(detailed)}>Detailed</Link>
+    </nav>
   );
 }

@@ -9,6 +9,9 @@ module.exports = {
           signal: '#0B6B58', 'signal-deep': '#084C3F', 'signal-tint': '#E3F2EE', glow: '#3FBF9B',
           'reflection-1': '#7FB8A9', 'reflection-2': '#C3DDD6',
           leak: '#D9822B', 'leak-text': '#8A4A0B', 'leak-tint': '#FDF3E7', danger: '#B42318',
+          // v2 dark sidebar (app canvas "Component · Sidebar") and the to-do badge
+          'night-2': '#18272A', 'night-line': '#2A3B3E', 'night-muted': '#9FB0AD', 'night-text': '#CFD8D6',
+          badge: '#F2A33A', 'line-strong': '#9AA5A2',
         },
       },
       fontFamily: {

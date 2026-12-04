@@ -33,7 +33,7 @@ export async function setOutcome(siteId: string, leadId: string, outcome: Outcom
   if (outcome !== "new") {
     await db.from("outcomes").insert({ lead_id: leadId, site_id: siteId, stage: outcome, value_cents: cents, source: "owner" });
   }
-  revalidatePath(`/${siteId}/leads`);
+  revalidatePath(`/${siteId}/customers`);
   return { ok: true };
 }
 
@@ -41,6 +41,6 @@ export async function setOutcome(siteId: string, leadId: string, outcome: Outcom
 export async function setSpam(siteId: string, leadId: string, spam: boolean): Promise<{ ok: boolean }> {
   const db = await supabaseServer();
   const { error } = await db.from("leads").update({ is_spam: spam, spam_reason: spam ? "marked by owner" : null }).eq("id", leadId).eq("site_id", siteId);
-  revalidatePath(`/${siteId}/leads`);
+  revalidatePath(`/${siteId}/customers`);
   return { ok: !error };
 }

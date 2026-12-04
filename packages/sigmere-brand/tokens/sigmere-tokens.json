@@ -19,6 +19,12 @@
     "leak":         { "value": "#D9822B", "use": "Leaks, warnings, spend with no result (fills, dots)" },
     "leak-text":    { "value": "#8A4A0B", "use": "Warning text (AA on white and leak-tint)" },
     "leak-tint":    { "value": "#FDF3E7", "use": "Warning backgrounds, 'Example data' pill" },
+    "night-2":      { "value": "#18272A", "use": "App sidebar: raised panels (site switcher, tag status)" },
+    "night-line":   { "value": "#2A3B3E", "use": "App sidebar: borders and divider" },
+    "night-muted":  { "value": "#9FB0AD", "use": "App sidebar: secondary text" },
+    "night-text":   { "value": "#CFD8D6", "use": "App sidebar: menu text" },
+    "badge":        { "value": "#F2A33A", "use": "Count badges in the sidebar (to-dos, open problems), on ink text" },
+    "line-strong":  { "value": "#9AA5A2", "use": "Dashed '+ Add filter' outline" },
     "danger":       { "value": "#B42318", "use": "Errors and broken tracking only" }
   },
   "dataviz": {

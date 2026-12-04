@@ -5,7 +5,7 @@ import { industryByKey, SPEND_PLATFORMS } from "@hntn/sigmere";
 import { supabaseServer } from "@hntn/core/supabase/server";
 import { siteDetail, snippetFor } from "@/lib/site-detail";
 import { Locked, PageTitle } from "@/components/report";
-import { CrossDomainForm, LeaveAgency, SpendForm } from "./client";
+import { AllowedDomainsForm, CrossDomainForm, LeaveAgency, SpendForm, UnverifiedQueue } from "./client";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +21,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ site:
     return { value: d.toISOString().slice(0, 10), label: d.toLocaleDateString("en-CA", { month: "long", year: "numeric", timeZone: "UTC" }) };
   });
   const { data: agency } = (await db.rpc("workspace_agency", { p_ws: site.workspace_id })) as { data: { id: string; name: string } | null };
+  const { data: queue } = await db.from("unverified_domains").select("hostname, hits, last_seen, example_path").eq("site_id", siteId).eq("status", "pending").order("last_seen", { ascending: false });
   const { data: spend } = await db.from("manual_spend").select("month, platform, amount_cents").eq("site_id", siteId).gte("month", months[3]!.value);
   const existing: Record<string, Record<string, number>> = {};
   for (const r of spend ?? []) (existing[r.month as string] ??= {})[r.platform as string] = r.amount_cents as number;
@@ -49,10 +50,15 @@ export default async function SettingsPage({ params }: { params: Promise<{ site:
           <SpendForm siteId={siteId} months={months} platforms={SPEND_PLATFORMS.map((x) => ({ key: x.key, label: x.label }))} existing={existing} />
         </Card>
 
-        <Card title="Tag">
+        <Card title="Tag" className="lg:col-span-2">
           <code className="block break-all rounded-control border border-sg-line bg-sg-line-soft px-3 py-2 font-mono text-xs">{snippetFor(site.site_key)}</code>
           <Link href={`/${siteId}/install`} className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-sg-signal-deep underline underline-offset-4">Install guide</Link>
-          <div className="mt-3 border-t border-sg-line-soft pt-3"><CrossDomainForm siteId={siteId} domains={site.cross_domains ?? []} /></div>
+          {(queue ?? []).length > 0 && <div id="unverified" className="mt-3 rounded-control bg-sg-leak-tint p-3"><UnverifiedQueue siteId={siteId} rows={queue ?? []} /></div>}
+          <div className="mt-3 grid gap-4 border-t border-sg-line-soft pt-3 lg:grid-cols-2">
+            <AllowedDomainsForm siteId={siteId} domains={site.allowed_origins ?? []} main={site.domain.replace(/^www\./, "")} />
+            <CrossDomainForm siteId={siteId} domains={site.cross_domains ?? []} />
+          </div>
+          <p className="mt-2 text-xs text-sg-muted">One tag per business. A separate business or brand gets its own site and tag.</p>
         </Card>
 
         <Card title="Connections">

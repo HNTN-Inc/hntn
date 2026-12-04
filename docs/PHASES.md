@@ -121,3 +121,16 @@ Order changed on Dec 4, 2026 when docs/DIRECTION.md merged. Phases 3 and 4 had a
 - **Not in this phase:** emailing install steps to a client's developer, per-client roles and client view-only links (reports phase), cost per booked job and the local benchmark per client on All clients (reports phase), managing webhooks through the API.
 - **Jobs:** pg_cron `sigmere-webhooks` (every minute, calls the app only when deliveries are due) and `sigmere-webhooks-prune` (daily).
 
+
+## v2 refinements, batch 1–2 (menu, filters, domains)
+Source: the v2 plan pack (kickoff, master plan v2.7, refinement spec) and the "v2 · Journey Map refinements" canvas.
+
+- **Menu 13 → 6 (+2).** Overview · Journey Map · Customers · Fix list · Sources · Site health, then Reports and Settings below a divider. Dark sidebar per the canvas: site switcher on top, tag status + consent % at the bottom, badges on Fix list (to-dos) and Site health (open problems). Phones get 4 items + More. Ask is a box in the top bar (its page stays at `/ask`).
+- **Old routes redirect** (next.config.mjs, query kept): `/leads` → `/customers`, `/leads/:id` → `/customers/:id`, `/journeys` → `/journey-map`, `/needs-you` and `/leaks` → `/fix-list?tab=todo`, `/fixes` → `?tab=live`, `/ai-changes` → `?tab=history`, `/map` → `/sources?tab=map`, `/website` and `/tracking` → `/site-health?tab=…`.
+- **Existing pages kept, moved under tabs.** Website and Tracking render unchanged inside Site health. Sources' cards are split across Channels / Campaigns / Search terms. Leads is Customers (same table; its own Source dropdown gave way to the global filters).
+- **One filter builder.** URL state `?range=&from=&to=&cmp=1&q=&site=&plat=&camp=&kw=&dev=&lp=&area=&vis=` (old `?compare=1` still read). `@hntn/sigmere/filters` parses and serialises; `sigmere.f_match` / `f_sessions` / `f_leads` / `spend_f` apply it in the database; every report RPC takes the same `p_f`. Leads take their source from the last touch (as before) and page, device, website and visitor from the visit they happened in; area prefers the lead's own postal code. Leads with no visit (CRM, typed in) count only when no filter is set.
+- **Spend can't be split** by page, device, visitor, keyword, area or website. Widgets say so; Overview's cost tiles show "—" with the reason instead of dividing all spend by a filtered count.
+- **Saved views** (`saved_views`): your own plus views a teammate shared; only filter params are stored, normalised, so they reapply exactly.
+- **Hostname on every event** (`events.hostname`) and the landing host + approximate area on each visit. The Website filter shows when visits come from 2+ hostnames.
+- **Unverified domains.** The tag service queues hostnames that aren't allowed (`unverified_domains`, max 50 per site) and still counts nothing from them. Settings › Tag lists allowed domains and the queue (Add it / Ignore). Visitor cookie: already on the root domain; other root domains use `sg_vid` link decoration. `tag.hintonad.com` is untouched.
+- **New colour tokens** for the dark sidebar (`night-2`, `night-line`, `night-muted`, `night-text`, `badge`, `line-strong`), taken from the canvas.

@@ -96,3 +96,12 @@ test("new session without attribution is direct", async () => {
   const r = await prepareBatch({ ...ids, n: 1, c: "g", a: { q: {}, r: "" }, e: [{ t: "pageview", ts: now - 1000, u: "https://physio.ca/" }] }, ctx);
   assert.ok(r.ok && r.batch.source?.channel === "direct");
 });
+
+test("unverified hostnames: real public hosts only", async () => {
+  const { unverifiedHost } = await import("./ingest.ts");
+  assert.deepEqual(unverifiedHost("https://www.Staging.Netlify.app"), { host: "staging.netlify.app", path: null });
+  assert.deepEqual(unverifiedHost("https://copy.example.com/pricing?x=1"), { host: "copy.example.com", path: "/pricing" });
+  for (const bad of [null, "null", "http://localhost:3000", "http://192.168.0.4", "file:///x.html", "chrome-extension://abc", "http://printer.local"]) {
+    assert.equal(unverifiedHost(bad), null, String(bad));
+  }
+});

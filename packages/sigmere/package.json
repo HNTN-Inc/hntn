@@ -16,7 +16,8 @@
     "./outcomes": "./src/outcomes.ts",
     "./accuracy": "./src/accuracy.ts",
     "./integration": "./src/integration.ts",
-    "./hash": "./src/hash.ts"
+    "./hash": "./src/hash.ts",
+    "./filters": "./src/filters.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

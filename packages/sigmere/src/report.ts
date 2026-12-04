@@ -36,7 +36,7 @@ export const RANGES = [7, 30, 90] as const;
 export type RangeDays = (typeof RANGES)[number];
 
 export interface DateRange {
-  days: RangeDays;
+  days: number;
   from: Date;
   to: Date;
   prevFrom: Date;

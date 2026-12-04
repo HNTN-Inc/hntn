@@ -147,7 +147,7 @@ export default async function ConnectionsPage({ params, searchParams }: { params
           </ul>
         ) : <p className="text-sm text-sg-ink-2">Nothing changed yet.</p>}
       </Card>
-      <p className="mt-4 text-xs text-sg-muted">Is it working? <Link className="underline" href={`/${siteId}/tracking`}>Tracking → Results back to Google</Link> shows the match rate and anything Google rejected.</p>
+      <p className="mt-4 text-xs text-sg-muted">Is it working? <Link className="underline" href={`/${siteId}/site-health?tab=tracking`}>Tracking → Results back to Google</Link> shows the match rate and anything Google rejected.</p>
     </>
   );
 }

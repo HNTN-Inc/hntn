@@ -3,12 +3,15 @@ import { notFound } from "next/navigation";
 import { Card, fmtMoney, StatusDot } from "@hntn/sigmere-ui";
 import {
   benchmarkSource, busiestTimes, change, channelLabel, clientValue, costPer, DAY_NAMES, formatBenchmark, funnel, hourLabel,
-  industryByKey, parseRange, pickBenchmark, type ValueEstimateRow,
+  industryByKey, pickBenchmark, rangeLabel, unsupported, unsupportedNote, type ValueEstimateRow,
 } from "@hntn/sigmere";
 import { supabaseServer } from "@hntn/core/supabase/server";
 import { siteDetail } from "@/lib/site-detail";
 import { benchmarksFor, latestChecks, needsYou, overview, websiteReport } from "@/lib/report";
-import { Bars, Empty, Locked, PageTitle, SEVERITY_LABEL, Table, Td, Tile } from "@/components/report";
+import { Bars, Empty, Locked, SEVERITY_LABEL, Table, Td, Tile } from "@/components/report";
+import { PageHeader } from "@/components/PageHeader";
+import { DetailSwitch } from "@/components/TopControls";
+import { pageFilters } from "@/lib/filters";
 
 export const dynamic = "force-dynamic";
 
@@ -19,25 +22,27 @@ export default async function OverviewPage({ params, searchParams }: { params: P
   const sp = await searchParams;
   const site = await siteDetail(siteId);
   if (!site) notFound();
-  const range = parseRange(sp as { range?: string; compare?: string });
+  const { f, range, pf } = pageFilters(sp);
   const detailed = sp.view === "detailed";
   const place = { industry: site.industry, city: site.city, region: site.region, country: site.country };
   const industryLabel = site.industry ? industryByKey(site.industry)?.label ?? site.industry : null;
 
   const db = await supabaseServer();
   const [{ cur, prev }, bench, needs, checks, web, { data: est }, { data: done }] = await Promise.all([
-    overview(siteId, range),
+    overview(siteId, range, pf),
     benchmarksFor(place),
     needsYou(siteId),
     latestChecks(siteId, 1),
-    detailed ? websiteReport(siteId, range) : Promise.resolve(null),
+    detailed ? websiteReport(siteId, range, pf) : Promise.resolve(null),
     db.from("value_estimates").select("*").eq("industry", site.industry ?? ""),
     db.from("changes").select("id, summary, actor, created_at, undone_at").eq("site_id", siteId).in("actor", ["autopilot", "sigmere_ai"]).gte("created_at", new Date(Date.now() - 7 * 86_400_000).toISOString()).order("created_at", { ascending: false }).limit(5),
   ]);
 
   const money = (c: number | null) => (c == null ? "—" : fmtMoney(c, site.currency));
   const outcomesKnown = cur.with_outcome > 0;
-  const spend = cur.spend_cents;
+  // Spend can't be split by page, device, visitor, keyword or area: cost tiles then show "—" with the reason.
+  const spendBlocked = unsupportedNote(unsupported(f, "spend"));
+  const spend = spendBlocked ? null : cur.spend_cents;
   const cpl = costPer(spend, cur.leads);
   const cpb = outcomesKnown ? costPer(spend, cur.booked) : null;
   const cplBench = pickBenchmark(bench, "cpl", place);
@@ -51,7 +56,7 @@ export default async function OverviewPage({ params, searchParams }: { params: P
   const noData = cur.visits === 0 && cur.leads === 0;
 
   const heroText = cpb != null ? money(cpb) : "—";
-  const heroNote = cpb != null ? spendNote! : !spend ? unlockSpend : !outcomesKnown ? "Mark leads as Booked in Leads to see this" : "No booked jobs in this period yet";
+  const heroNote = cpb != null ? spendNote! : spendBlocked ? "Ad spend can't be split by these filters, so cost per booked job isn't shown." : !spend ? unlockSpend : !outcomesKnown ? "Mark customers as Booked in Customers to see this" : "No booked jobs in this period yet";
 
   const sources = (
     <Card title="Where leads came from" source="Sigmere tag">
@@ -79,14 +84,14 @@ export default async function OverviewPage({ params, searchParams }: { params: P
           );
         })}
       </ol>
-      {!outcomesKnown && <p className="mt-3 text-xs text-sg-muted">Booked and clients show “—” until you mark outcomes in Leads (or connect your CRM).</p>}
+      {!outcomesKnown && <p className="mt-3 text-xs text-sg-muted">Booked and clients show “—” until you mark outcomes in Customers (or connect your CRM).</p>}
     </Card>
   );
 
   const needsCard = (n: number) => (
     <Card title="Needs you" source={needs.length ? `${needs.length} open` : undefined}>
       {needs.length === 0 ? (
-        <p className="text-sm text-sg-ink-2">Nothing needs you right now.{!check && <> Run a <Link className="underline" href={`/${siteId}/tracking`}>tracking check</Link> to look for problems.</>}</p>
+        <p className="text-sm text-sg-ink-2">Nothing needs you right now.{!check && <> Run a <Link className="underline" href={`/${siteId}/site-health?tab=tracking`}>tracking check</Link> to look for problems.</>}</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {needs.slice(0, n).map((x) => (
@@ -117,7 +122,7 @@ export default async function OverviewPage({ params, searchParams }: { params: P
   if (!detailed) {
     return (
       <>
-        <PageTitle title="Overview" sub={`Last ${range.days} days`} />
+        <PageHeader siteId={siteId} title="Overview" sub={rangeLabel(f)} sp={sp} right={<DetailSwitch />} />
         {noData && site.status === "waiting_for_tag" && (
           <div className="mb-6"><Empty title="Waiting for your tag" action={{ href: `/${siteId}/install`, label: "Install the tag" }}>Numbers start the moment the tag sees its first visit.</Empty></div>
         )}
@@ -148,12 +153,12 @@ export default async function OverviewPage({ params, searchParams }: { params: P
 
   return (
     <>
-      <PageTitle title="Overview" sub={`Last ${range.days} days · detailed`} />
+      <PageHeader siteId={siteId} title="Overview" sub={`${rangeLabel(f)} · detailed`} sp={sp} right={<DetailSwitch />} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <Tile label="Visits" text={cur.visits.toLocaleString("en-CA")} note="Sigmere tag" delta={d(cur.visits, prev?.visits)} />
         <Tile label="Leads" text={cur.leads.toLocaleString("en-CA")} note={`Sigmere tag · ${cur.calls} calls, ${cur.forms} forms, ${cur.bookings} bookings`} benchmark={cur.visits ? `${((cur.leads / cur.visits) * 100).toFixed(1)}% of visits` : null} delta={d(cur.leads, prev?.leads)} />
         <Tile label="Cost per lead" text={money(cpl)} note={cpl != null ? spendNote! : unlockSpend} benchmark={benchText} delta={d(cpl, prev ? costPer(prev.spend_cents, prev.leads) : null)} goodWhenUp={false} />
-        <Tile label="Booked" text={outcomesKnown ? cur.booked.toLocaleString("en-CA") : "—"} note={outcomesKnown ? "Marked in Leads" : "Mark leads as Booked in Leads to see this"} delta={outcomesKnown ? d(cur.booked, prev?.booked) : undefined} />
+        <Tile label="Booked" text={outcomesKnown ? cur.booked.toLocaleString("en-CA") : "—"} note={outcomesKnown ? "Marked in Customers" : "Mark customers as Booked in Customers to see this"} delta={outcomesKnown ? d(cur.booked, prev?.booked) : undefined} />
         <Tile label="Cost per booked job" text={heroText} note={heroNote} delta={d(cpb, prev && outcomesKnown ? costPer(prev.spend_cents, prev.booked) : null)} goodWhenUp={false} />
       </div>
 
@@ -184,7 +189,7 @@ export default async function OverviewPage({ params, searchParams }: { params: P
           </div>
           <StatusDot tone={site.status === "live" ? "ok" : site.status === "silent" ? "bad" : "off"} label={site.status === "live" ? "Tag live" : site.status === "silent" ? "Tag silent" : "Waiting for your tag"} />
           {failing.length > 0 && <p className="mt-2 text-sm text-sg-ink-2">{failing.length} thing{failing.length === 1 ? "" : "s"} to fix: {failing.slice(0, 2).map((f) => f.label.toLowerCase()).join(", ")}{failing.length > 2 ? "…" : ""}</p>}
-          <Link href={`/${siteId}/tracking`} className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-sg-signal-deep underline underline-offset-4">Open tracking</Link>
+          <Link href={`/${siteId}/site-health?tab=tracking`} className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-sg-signal-deep underline underline-offset-4">Open tracking</Link>
         </Card>
       </div>
 
@@ -228,7 +233,7 @@ export default async function OverviewPage({ params, searchParams }: { params: P
               <div><dt className="text-sm text-sg-muted">Forms sent</dt><dd className="font-display text-2xl font-semibold">{web.forms.length ? `${Math.round((web.forms.reduce((s, f) => s + f.sent, 0) / Math.max(1, web.forms.reduce((s, f) => s + f.started, 0))) * 100)}%` : "—"}</dd><dd className="text-xs text-sg-muted">{web.forms.length ? "of forms started" : "No forms started yet"}</dd></div>
             </dl>
           ) : null}
-          <Link href={`/${siteId}/website`} className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-sg-signal-deep underline underline-offset-4">Open website</Link>
+          <Link href={`/${siteId}/site-health?tab=website`} className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-sg-signal-deep underline underline-offset-4">Open website</Link>
         </Card>
       </div>
 

@@ -4,7 +4,7 @@ import { Card, StatusDot } from "@hntn/sigmere-ui";
 import { supabaseServer } from "@hntn/core/supabase/server";
 import { siteDetail } from "@/lib/site-detail";
 import { latestChecks } from "@/lib/report";
-import { Empty, Locked, PageTitle, SEVERITY_LABEL, Table, Td } from "@/components/report";
+import { Empty, Locked, SEVERITY_LABEL, Table, Td } from "@/components/report";
 import { TrackingActions } from "./client";
 import { AccuracyCard, MissedLog, type MissedRow } from "./accuracy";
 import type { Scorecard } from "@hntn/sigmere/accuracy";
@@ -79,7 +79,7 @@ export default async function TrackingPage({ params }: { params: Promise<{ site:
 
   return (
     <>
-      <PageTitle title="Tracking" sub="Is every lead being counted? Sigmere checks your site and its own tag." />
+      <p className="mb-4 text-sm text-sg-ink-2">Is every lead being counted? Sigmere checks your site and its own tag.</p>
       <div id="accuracy" className="mb-4 grid scroll-mt-4 gap-4 lg:grid-cols-[1.4fr_1fr]">
         <AccuracyCard state={(st?.accuracy_state as "checking" | "accurate" | "degraded") ?? "checking"} card={(acc?.metrics as Scorecard | undefined) ?? null} day={(acc?.day as string | undefined) ?? null} timezone={site.timezone} />
         <MissedLog rows={missedRows} timezone={site.timezone} canEdit={!!canEdit} />

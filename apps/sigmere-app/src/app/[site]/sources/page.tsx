@@ -1,10 +1,13 @@
 import { notFound } from "next/navigation";
 import { Card, fmtMoney } from "@hntn/sigmere-ui";
-import { channelLabel, costPer, parseRange, SPEND_CHANNEL } from "@hntn/sigmere";
+import { channelLabel, costPer, hasSegment, rangeLabel, SPEND_CHANNEL } from "@hntn/sigmere";
 import { supabaseServer } from "@hntn/core/supabase/server";
 import { siteDetail } from "@/lib/site-detail";
 import { sourcesReport } from "@/lib/report";
-import { Bars, Empty, Locked, PageTitle, Table, Td } from "@/components/report";
+import { Bars, Empty, Locked, Table, Td } from "@/components/report";
+import { FilterNote, PageHeader } from "@/components/PageHeader";
+import { pageFilters } from "@/lib/filters";
+import { tabOf } from "@/lib/nav";
 
 export const dynamic = "force-dynamic";
 
@@ -20,10 +23,12 @@ export default async function SourcesPage({ params, searchParams }: { params: Pr
   const { site: siteId } = await params;
   const site = await siteDetail(siteId);
   if (!site) notFound();
-  const range = parseRange(await searchParams);
+  const sp = await searchParams;
+  const { f, range, pf } = pageFilters(sp);
+  const tab = tabOf("sources", sp.tab);
   const db = await supabaseServer();
   const [r, { data: adsData }] = await Promise.all([
-    sourcesReport(siteId, range),
+    sourcesReport(siteId, range, pf),
     db.rpc("report_ads", { p_site: siteId, p_from: range.from.toISOString(), p_to: range.to.toISOString() }),
   ]);
   const ads = adsData as AdsReport | null;
@@ -41,7 +46,8 @@ export default async function SourcesPage({ params, searchParams }: { params: Pr
 
   return (
     <>
-      <PageTitle title="Sources" sub={`Last ${range.days} days · where visits and leads come from, worked out by the Sigmere tag (no tracking links needed)`} />
+      <PageHeader siteId={siteId} title="Sources" sub={`${rangeLabel(f)} · where visits and customers come from, worked out by the Sigmere tag (no tracking links needed)`} page="sources" tab={tab} sp={sp} />
+      {tab === "channels" && (<>
       <Card title="Channels" source="Sigmere tag · spend you entered">
         {r.channels.length === 0 ? (
           <Empty title="No visits in this period yet" />
@@ -66,22 +72,39 @@ export default async function SourcesPage({ params, searchParams }: { params: Pr
           </Table>
         )}
         <p className="mt-3 text-xs text-sg-muted">
-          Cost columns use synced Google Ads spend when connected, otherwise the monthly spend you entered in Settings. Booked and won need outcomes marked in Leads. Return on ad spend uses real Won $ only.
+          Cost columns use synced Google Ads spend when connected, otherwise the monthly spend you entered in Settings. Booked and won need outcomes marked in Customers. Return on ad spend uses real Won $ only.
         </p>
+        <FilterNote sp={sp} kind="spend" />
       </Card>
+      <Card title="AI assistants" source="Sigmere tag" className="mt-4">
+        {r.ai_assistants.length ? (
+          <Bars rows={r.ai_assistants.map((a) => ({ label: a.platform, n: a.visits, sub: "visits" }))} />
+        ) : (
+          <p className="text-sm text-sg-ink-2">No visits from ChatGPT, Perplexity, Gemini or Copilot in this period. When people find you through AI answers, they show here.</p>
+        )}
+      </Card>
+      </>)}
+      {(tab === "campaigns" || tab === "search") && hasSegment(f) && ads?.synced && (
+        <p className="mb-4 rounded-control bg-sg-line-soft px-3 py-2 text-sm text-sg-ink-2">Google Ads reports below cover all of the account for these dates; the traffic and page filters don&apos;t apply to them yet.</p>
+      )}
 
-      {ads?.synced ? (
+      {tab === "map" && (
+        <Locked title="Area map" unlock="Spend and customers by postal area (FSA), with what to cut, reduce or boost. Being built; it needs Google Ads connected for spend by area." />
+      )}
+      {(tab === "campaigns" || tab === "search") && (ads?.synced ? (
         <>
-          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div className={tab === "campaigns" ? "grid gap-4 lg:grid-cols-2" : "hidden"}>
             <Card title="Truth gap: Google's count vs real leads" source="Google Ads (synced) · Sigmere tag">
               <dl className="grid grid-cols-3 gap-3">
                 <div><dt className="text-sm text-sg-muted">Google says</dt><dd className="font-display text-3xl font-semibold">{Math.round(ads.platform_conversions)}</dd><dd className="text-xs text-sg-muted">conversions</dd></div>
                 <div><dt className="text-sm text-sg-muted">Real leads</dt><dd className="font-display text-3xl font-semibold">{tagSeen ? ads.leads : "—"}</dd><dd className="text-xs text-sg-muted">calls, forms, bookings</dd></div>
-                <div><dt className="text-sm text-sg-muted">Booked</dt><dd className="font-display text-3xl font-semibold">{anyOutcomes ? ads.booked : "—"}</dd><dd className="text-xs text-sg-muted">{anyOutcomes ? "jobs" : "mark outcomes in Leads"}</dd></div>
+                <div><dt className="text-sm text-sg-muted">Booked</dt><dd className="font-display text-3xl font-semibold">{anyOutcomes ? ads.booked : "—"}</dd><dd className="text-xs text-sg-muted">{anyOutcomes ? "jobs" : "mark outcomes in Customers"}</dd></div>
               </dl>
               <p className="mt-3 text-sm text-sg-ink-2">{tagSeen ? gapWhy(ads) : "Sigmere's tag isn't on this site yet, so it can't see the real leads. Google's number is shown for reference only until the tag is installed."}</p>
               <p className="mt-1 text-xs text-sg-muted">Spend {fmtMoney(ads.spend_cents, site.currency)} · {ads.clicks.toLocaleString("en-CA")} clicks. Real leads exclude spam, duplicates and tests.</p>
             </Card>
+          </div>
+          <div className={tab === "search" ? "grid gap-4 lg:grid-cols-2" : "hidden"}>
             <Card title="Keywords" source="Google Ads · leads matched by ad click">
               {ads.keywords.length ? (
                 <Table head={["Keyword", "Spend", "Clicks", "Google conv.", "Real leads", "Booked"]} caption="Keywords">
@@ -92,7 +115,7 @@ export default async function SourcesPage({ params, searchParams }: { params: Pr
               ) : <p className="text-sm text-sg-ink-2">No search keywords with clicks in this period.</p>}
             </Card>
           </div>
-          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div className={tab === "search" ? "mt-4 grid gap-4 lg:grid-cols-2" : "hidden"}>
             <Card title="Searches that cost money and brought nothing" source="Google Ads search terms">
               {ads.wasted_terms.length ? (
                 <Table head={["Search", "Spend", "Clicks"]} caption="Search terms with no conversions">
@@ -111,19 +134,12 @@ export default async function SourcesPage({ params, searchParams }: { params: Pr
           </div>
         </>
       ) : (
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <Locked title="Truth gap: what platforms claim vs real leads" unlock="Connect Google Ads (Settings → Connections) to compare the conversions Google reports with the leads Sigmere actually saw, and why they differ." />
-          <Locked title="Keywords and search terms" unlock="Connect Google Ads to see which searches brought leads and which only cost money." />
+        <div className="grid gap-4 lg:grid-cols-2">
+          {tab === "campaigns" && <Locked title="Platform says vs real customers" unlock="Connect Google Ads (Settings → Connections) to compare the conversions Google reports with the leads Sigmere actually saw, and why they differ." />}
+          {tab === "search" && <Locked title="Keywords and search terms" unlock="Connect Google Ads to see which searches brought leads and which only cost money." />}
         </div>
-      )}
+      ))}
 
-      <Card title="AI assistants" source="Sigmere tag" className="mt-4">
-        {r.ai_assistants.length ? (
-          <Bars rows={r.ai_assistants.map((a) => ({ label: a.platform, n: a.visits, sub: "visits" }))} />
-        ) : (
-          <p className="text-sm text-sg-ink-2">No visits from ChatGPT, Perplexity, Gemini or Copilot in this period. When people find you through AI answers, they show here.</p>
-        )}
-      </Card>
     </>
   );
 }

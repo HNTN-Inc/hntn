@@ -19,6 +19,7 @@ export interface SiteDetail {
   currency: string;
   timezone: string;
   cross_domains: string[];
+  allowed_origins: string[];
   platform: string | null;
   avg_client_value_cents: number | null;
   value_source: "crm" | "owner" | "local_estimate" | null;
@@ -31,7 +32,7 @@ export async function siteDetail(siteId: string): Promise<SiteDetail | null> {
   const db = await supabaseServer();
   const { data } = await db
     .from("sites")
-    .select("id, workspace_id, domain, site_key, status, last_heartbeat_at, business_profile, profile_read_at, onboarded_at, industry, city, region, country, currency, timezone, cross_domains, platform, avg_client_value_cents, value_source, estimate_approved")
+    .select("id, workspace_id, domain, site_key, status, last_heartbeat_at, business_profile, profile_read_at, onboarded_at, industry, city, region, country, currency, timezone, cross_domains, allowed_origins, platform, avg_client_value_cents, value_source, estimate_approved")
     .eq("id", siteId)
     .maybeSingle();
   return (data as SiteDetail | null) ?? null;
