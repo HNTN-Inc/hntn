@@ -17,6 +17,7 @@ export async function draftAreaShift(siteId: string, query: string, code?: strin
   const sp = Object.fromEntries(new URLSearchParams(query));
   const { range, pf } = pageFilters(sp);
   const data = await areasData(site, range, pf, { drops: false });
+  if (!data.report.ready) return { ok: false, error: "Not enough customers on the map yet to judge areas, so there's nothing safe to change." };
   const pick = data.report.areas.filter((a) => (code ? a.code === code : ["cut", "reduce", "boost"].includes(a.action)));
   const changes = pick.map((a) => ({ code: a.code, action: a.action, change: areaChange(a), spend_cents: a.cents, customers: a.customers, gap_pts: Math.round(a.gap * 10) / 10 })).filter((c) => c.change);
   if (!changes.length) return { ok: false, error: "Nothing to change in these areas." };

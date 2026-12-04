@@ -54,3 +54,14 @@ test("undo reverses exactly; hash is order-independent", () => {
   assert.equal(planHash({ ops: [a, b], skipped: [] }), planHash({ ops: [b, a], skipped: [] }));
   assert.notEqual(planHash({ ops: [a], skipped: [] }), planHash({ ops: [b], skipped: [] }));
 });
+
+test("an unset bid adjustment (Google reports 0) counts as +0%, never as a floor", () => {
+  const p = buildPlan({
+    changes: [{ code: "L6H", action: "reduce", gap_pts: 4 }],
+    campaignsByCode: new Map([["L6H", ["1"]]]),
+    campaigns, geo,
+    criteria: [{ campaignId: "1", resourceName: "customers/1/campaignCriteria/1~7", geo: "geoTargetConstants/9000002", negative: false, bidModifier: 0 }],
+  });
+  const op = p.ops[0]!;
+  assert.ok(op.kind === "bid" && op.before === 1 && op.after === 0.8);
+});

@@ -4,6 +4,7 @@ import { supabaseServer } from "@hntn/core/supabase/server";
 import { supabaseAdmin } from "@hntn/core/supabase/admin";
 import { planHash, type AppliedOp, type Plan } from "@hntn/sigmere";
 import { siteDetail } from "@/lib/site-detail";
+import { areasData } from "@/lib/areas";
 import { adsFor, type AdsConfig } from "@/lib/loop/google";
 import { applyPlan, dryRun, planAreaShift, undoApplied } from "@/lib/loop/apply-areas";
 
@@ -76,6 +77,14 @@ export async function checkInGoogleAds(siteId: string, id: string): Promise<{ ok
   if ("error" in g) return { ok: false, error: g.error };
   if (g.rec.status !== "approved") return { ok: false, error: "Approve it first." };
   const payload = (g.rec.payload ?? {}) as Record<string, unknown>;
+  // the numbers behind it must still hold: enough located customers to judge areas
+  const rng = (payload.range ?? null) as { from: string; to: string } | null;
+  if (rng) {
+    const from = new Date(rng.from); const to = new Date(rng.to);
+    const days = Math.max(1, Math.round((to.getTime() - from.getTime()) / 86_400_000));
+    const fresh = await areasData(g.site, { from, to, days, prevFrom: from, prevTo: from, compare: false }, {}, { drops: false }).catch(() => null);
+    if (!fresh?.report.ready) return { ok: false, error: "There aren't enough customers on the map to trust this change any more, so it won't be applied." };
+  }
   let check: ApplyCheck;
   try {
     const { ads } = await adsFor(g.admin, g.conn.id);
