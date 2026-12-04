@@ -3,6 +3,11 @@ import { Logo } from "@hntn/sigmere-ui";
 export const dynamic = "force-dynamic";
 
 const REQUIRED = ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY"];
+/** Optional integrations: shown as set / not set so setup can be checked without reading any value. */
+const OPTIONAL = [
+  "GOOGLE_ADS_DEVELOPER_TOKEN", "GOOGLE_ADS_LOGIN_CUSTOMER_ID", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET",
+  "RESEND_API_KEY", "SIGMERE_EMAIL_FROM", "GOOGLE_PLACES_API_KEY", "ANTHROPIC_API_KEY",
+];
 
 /** Shown when the app is deployed without its Supabase settings. Names only, never values. */
 export default function Setup() {
@@ -19,6 +24,10 @@ export default function Setup() {
       ) : (
         <p className="mt-2 text-sg-ink-2">All settings are present. Reload to continue.</p>
       )}
+      <h2 className="mt-8 font-semibold">Integrations</h2>
+      <ul className="mt-2 font-mono text-sm">
+        {OPTIONAL.map((n) => <li key={n}>{process.env[n] ? "✓ set" : "· not set"} {n}</li>)}
+      </ul>
     </main>
   );
 }
