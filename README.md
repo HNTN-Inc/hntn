@@ -36,4 +36,4 @@ PGHOST=… PGUSER=… ./scripts/test-db.sh        # migrations + RLS tests on an
 - Sigmere is strictly data plus website fixes. No CRM features.
 - Secrets only in server env / Supabase secrets.
 
-See `docs/PHASES.md` for build status.
+See `docs/PHASES.md` for build status, and **`docs/DIRECTION.md` (Dec 3, 2026) for the current priorities and the revised order of Phases 3+: accuracy first, integration from day one.**
