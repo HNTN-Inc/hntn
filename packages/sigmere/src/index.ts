@@ -12,3 +12,5 @@ export * from "./benchmarks.ts";
 export * from "./check.ts";
 export * from "./report.ts";
 export * from "./filters.ts";
+export * from "./pages.ts";
+export * from "./journey.ts";

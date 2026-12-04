@@ -5,6 +5,7 @@ import { pageFilters } from "@/lib/filters";
 import { siteDetail } from "@/lib/site-detail";
 import { websiteReport } from "@/lib/report";
 import { Empty, Locked, Table, Td } from "@/components/report";
+import { PageTypes } from "./page-types";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +56,7 @@ export default async function WebsitePage({ params, searchParams }: { params: Pr
         </Card>
       </div>
 
+      <div id="forms" className="scroll-mt-4" />
       <Card title="Forms: started → sent" source="Sigmere tag" className="mt-4">
         {w.forms.length ? (
           <Table head={["Form", "Started", "Sent", "Finish rate", "Where people stop"]} caption="Form completion">
@@ -75,6 +77,7 @@ export default async function WebsitePage({ params, searchParams }: { params: Pr
         <p className="mt-3 text-xs text-sg-muted">“Where people stop” is the last field people left before giving up. A shorter form fix arrives with site fixes.</p>
       </Card>
 
+      <div id="speed" className="scroll-mt-4" />
       <Card title="Speed on phones (real visitors)" source={`Sigmere tag · ${w.speed.n} measurements`} className="mt-4">
         <div className="grid gap-3 sm:grid-cols-3">
           <Vital label="Main content shows" value={enough ? w.speed.lcp_p75 : null} goal={2500} fmt={(v) => `${(v / 1000).toFixed(1)} s`} note="Needs about 20 phone visits" />
@@ -84,7 +87,7 @@ export default async function WebsitePage({ params, searchParams }: { params: Pr
         <p className="mt-3 text-xs text-sg-muted">What most (75%) phone visitors experienced. Goals are Google’s “good” thresholds.</p>
       </Card>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div id="clicks" className="mt-4 grid scroll-mt-4 gap-4 lg:grid-cols-2">
         <Card title="Frustrated clicks" source="Sigmere tag">
           {w.clicks.length ? (
             <Table head={["Where", "Kind", "Times"]} caption="Rage and dead clicks">
@@ -115,6 +118,8 @@ export default async function WebsitePage({ params, searchParams }: { params: Pr
         </Card>
         <Locked title="Broken links" unlock="Found by the full browser check (phone + computer), which needs the headless checker service. The tracking check already reads your pages." />
       </div>
+
+      <PageTypes siteId={siteId} />
     </>
   );
 }
