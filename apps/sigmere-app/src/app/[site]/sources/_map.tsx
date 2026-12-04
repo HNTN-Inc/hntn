@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ActionBadge, AreaLegend, AreaTiles, AREA_STYLE, Card, fmtMoney, MiniFlow, ShareBars } from "@hntn/sigmere-ui";
 import {
-  AREA_ACTIONS, areaChange, benchmarkSource, filterQueryString, formatBenchmark, MIN_AREA_VISITS, pickBenchmark, withFilters,
+  AREA_ACTIONS, areaChange, MIN_LOCATED_CUSTOMERS, benchmarkSource, filterQueryString, formatBenchmark, MIN_AREA_VISITS, pickBenchmark, withFilters,
   type Area, type AreaAction, type Dropoff,
 } from "@hntn/sigmere";
 import type { SiteDetail } from "@/lib/site-detail";
@@ -107,6 +107,15 @@ export async function AreaMapTab({ site, sp }: { site: SiteDetail; sp: SP }) {
             <p className="mt-1 text-xs text-sg-leak-text">Google Ads spend by user location · {unit === "customers" ? "booked customers you marked or your booking tool sent" : "real leads (no outcomes marked yet)"}</p>
           </div>
           <DraftShiftButton siteId={site.id} query={qs} primary label="Shift the budget (preview)" />
+        </section>
+      )}
+      {!report.ready && raw.spend_synced && (
+        <section className="rounded-card border border-sg-line bg-sg-surface px-5 py-4">
+          <p className="m-0 font-semibold">Not enough customers to judge your areas yet</p>
+          <p className="mt-1 text-sm text-sg-ink-2">
+            Sigmere can place {report.totalCustomers === 0 ? "no" : `only ${report.totalCustomers}`} {unit} on the map in this period (it needs {MIN_LOCATED_CUSTOMERS}). Until then every area shows Hold, because &ldquo;no {unit} seen&rdquo; could just mean &ldquo;not measured&rdquo;, and cutting a good area would lose real business.
+            {raw.leads_total === 0 ? " Check that the tag sees your calls, forms and bookings (Site health › Tracking), or add offline customers in Customers." : " Asking for a postal code on your form helps."}
+          </p>
         </section>
       )}
       {!raw.spend_synced && (

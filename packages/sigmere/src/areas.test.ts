@@ -35,14 +35,14 @@ test("area actions and waste banner match a hand calculation", () => {
 
 test("cut threshold scales with the date range; thin areas don't get Reduce/Boost", () => {
   // 7 days: threshold = $35. $40 with no customers is Cut.
-  let r = areaReport([A("L6J", 4_000, 5, 0), A("L6H", 6_000, 5, 1)], { days: 7, outcomesKnown: true });
+  let r = areaReport([A("L6J", 4_000, 5, 0), A("L6H", 6_000, 5, 5)], { days: 7, outcomesKnown: true });
   assert.equal(r.areas.find((a) => a.code === "L6J")!.action, "cut");
-  // L6H has the only customer but under 30 visits: Hold, marked thin
+  // L6H has all the customers but under 30 visits: Hold, marked thin
   const l6h = r.areas.find((a) => a.code === "L6H")!;
   assert.equal(l6h.action, "hold");
   assert.ok(l6h.thin);
   // 90 days: threshold = $450. $400 with no customers is not Cut.
-  r = areaReport([A("L6J", 40_000, 5, 0), A("L6H", 60_000, 5, 1)], { days: 90, outcomesKnown: true });
+  r = areaReport([A("L6J", 40_000, 5, 0), A("L6H", 60_000, 5, 5)], { days: 90, outcomesKnown: true });
   assert.notEqual(r.areas.find((a) => a.code === "L6J")!.action, "cut");
 });
 
@@ -52,4 +52,12 @@ test("without outcomes, leads stand in for customers (and the unit says so)", ()
   assert.equal(r.areas[0]!.customers, 3);
   assert.equal(r.waste, null);
   assert.match(areaChange({ ...r.areas[0]!, action: "cut" })!, /Exclude M5V/);
+});
+
+test("with fewer than 5 located customers nothing is Cut, Reduced or Boosted (not measured ≠ no customers)", () => {
+  // e.g. spend synced from Google Ads, but the tag hasn't seen any leads yet
+  const r = areaReport([A("V3A", 32_641, 0, 0), A("V1M", 17_499, 0, 0), A("V3S", 0, 45, 0)], { days: 42, outcomesKnown: false });
+  assert.equal(r.ready, false);
+  assert.equal(r.waste, null);
+  assert.deepEqual(r.areas.map((a) => a.action).sort(), ["hold", "hold", "untapped"]);
 });

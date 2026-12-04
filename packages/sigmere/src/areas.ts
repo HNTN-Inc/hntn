@@ -13,6 +13,12 @@
  */
 export const MIN_AREA_VISITS = 30;
 export const CUT_SPEND_CENTS_30D = 15_000;
+/**
+ * Cut / Reduce / Boost need customers Sigmere can place on the map. With fewer than this many located
+ * customers in the period (e.g. the tag can't see leads yet), every area is Hold: "no customers" would
+ * only mean "not measured", and cutting a good area on that basis would lose real business.
+ */
+export const MIN_LOCATED_CUSTOMERS = 5;
 
 export type AreaAction = "cut" | "reduce" | "hold" | "boost" | "untapped";
 
@@ -58,6 +64,8 @@ export interface AreaReport {
   /** "customers" = booked when outcomes are marked, otherwise real leads (and the page says so) */
   unit: "customers" | "leads";
   waste: { cents: number; share: number; n: number } | null;
+  /** false when there aren't enough located customers to judge any area (then nothing is Cut/Reduce/Boost) */
+  ready: boolean;
 }
 
 export function areaReport(rows: AreaIn[], opts: { days: number; outcomesKnown: boolean }): AreaReport {
@@ -65,6 +73,7 @@ export function areaReport(rows: AreaIn[], opts: { days: number; outcomesKnown: 
   const cust = (r: AreaIn) => (opts.outcomesKnown ? r.booked : r.leads);
   const totalCents = rows.reduce((s, r) => s + r.cents, 0);
   const totalCustomers = rows.reduce((s, r) => s + cust(r), 0);
+  const ready = totalCustomers >= MIN_LOCATED_CUSTOMERS;
   const cutAt = Math.round((CUT_SPEND_CENTS_30D * opts.days) / 30);
   const months = Math.max(opts.days / 30, 1 / 30);
   const areas = rows.map((r): Area => {
@@ -74,8 +83,9 @@ export function areaReport(rows: AreaIn[], opts: { days: number; outcomesKnown: 
     const gap = (spendShare - custShare) * 100;
     const thin = r.visits < MIN_AREA_VISITS;
     let action: AreaAction = "hold";
-    if (r.cents > cutAt && customers === 0) action = "cut";
-    else if (r.cents === 0 && (r.visits >= MIN_AREA_VISITS || (r.demand ?? 0) > 0)) action = "untapped";
+    if (r.cents === 0 && (r.visits >= MIN_AREA_VISITS || (r.demand ?? 0) > 0)) action = "untapped";
+    else if (!ready) action = "hold";
+    else if (r.cents > cutAt && customers === 0) action = "cut";
     else if (!thin && gap > 3) action = "reduce";
     else if (!thin && gap < -3 && customers >= 1) action = "boost";
     const atStake =
@@ -88,7 +98,7 @@ export function areaReport(rows: AreaIn[], opts: { days: number; outcomesKnown: 
   const cut = areas.filter((a) => a.action === "cut");
   const wasteCents = cut.reduce((s, a) => s + a.cents, 0);
   return {
-    areas, totalCents, totalCustomers, unit,
+    areas, totalCents, totalCustomers, unit, ready,
     waste: cut.length ? { cents: wasteCents, share: totalCents ? wasteCents / totalCents : 0, n: cut.length } : null,
   };
 }

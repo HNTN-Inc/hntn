@@ -55,7 +55,8 @@ export function buildPlan(input: {
       if (!BID_OK.has(camp.bidding)) { skipped.push({ code: c.code, campaignName: camp.name, why: "This campaign uses automated bidding, which ignores location bid adjustments. Leave it, or exclude the area instead." }); continue; }
       const target = mine.find((x) => !x.negative);
       if (!target) { skipped.push({ code: c.code, campaignName: camp.name, why: "This area isn't a separate target in the campaign, so Google can't adjust its bid. Add it as a target in Google Ads first." }); continue; }
-      const before = target.bidModifier ?? 1;
+      // Google reports "no adjustment" as 0 (or leaves it out): that means ×1.0, never a real 0
+      const before = target.bidModifier && target.bidModifier > 0 ? target.bidModifier : 1;
       const pct = pctFor(c);
       if (!pct) continue;
       const after = Math.min(10, Math.max(0.1, round2(before * (1 + pct / 100))));
