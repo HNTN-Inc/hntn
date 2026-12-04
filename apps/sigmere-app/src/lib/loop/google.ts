@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "./types";
 import {
-  accessToken, clickRows, conversionActionOps, digits, GoogleAds, googleAdsEnv, isoDay, Q, spendRows, SIGMERE_ACTIONS,
+  accessToken, clickRows, conversionActionOps, digits, GoogleAds, googleAdsEnv, lastDays, Q, spendRows, SIGMERE_ACTIONS,
   type GoogleAdsEnv, type Row, type UploadStage,
 } from "@hntn/sigmere/google-ads";
 import { clickConversion, conversionAdjustment, partialFailures, planLoop, type LoopLead, type PriorUpload } from "@hntn/sigmere/loop";
@@ -102,8 +102,11 @@ export async function syncAds(admin: SupabaseClient, conn: AdsConnection, ads: G
   const cid = conn.config.customer_id!;
   const login = conn.config.login_customer_id ?? null;
   const first = !conn.last_sync_at;
-  const from = isoDay(new Date(now.getTime() - (first ? 90 : 3) * DAY));
-  const to = isoDay(now);
+  // Dates are in the account's time zone: "today" in UTC can be tomorrow in Vancouver.
+  const tz = conn.config.time_zone ?? null;
+  const days = lastDays(now, first ? 90 : 3, tz);
+  const from = days.at(-1)!;
+  const to = days[0]!;
   const site = conn.site_id;
 
   const spend = spendRows(await ads.searchAs<Row>(cid, login, Q.spend(from, to)));
@@ -147,10 +150,11 @@ export async function syncAds(admin: SupabaseClient, conn: AdsConnection, ads: G
   }
   if (termRows.size) await upsertChunks(admin, "search_terms_daily", [...termRows.values()], "site_id,date,platform,campaign_id,adgroup_id,search_term");
 
-  // click_view: one day per query, last 3 days (the API keeps ~90 days; new clicks are what we need)
+  // click_view: one day per query (API rule). First sync looks back 30 days so recent visits can be
+  // matched to their keyword; later syncs the last 3 days. These are click ids for lookup, not a click
+  // count: click_view also lists clicks Google didn't charge for, so counts come from ad_spend_daily.
   let clicks = 0;
-  for (let d = 0; d < 3; d++) {
-    const day = isoDay(new Date(now.getTime() - d * DAY));
+  for (const day of lastDays(now, first ? 30 : 3, tz)) {
     const rows = clickRows(await ads.searchAs<Row>(cid, login, Q.clicks(day)).catch((): Row[] => []));
     clicks += rows.length;
     if (rows.length)

@@ -44,6 +44,21 @@ export function adsDateTime(d: Date): string {
   return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}+00:00`;
 }
 export const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+/** The calendar day in a time zone (Google Ads dates are in the account's own time zone). */
+export function dayIn(d: Date, timeZone?: string | null): string {
+  if (!timeZone) return isoDay(d);
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+  } catch {
+    return isoDay(d);
+  }
+}
+/** The last n calendar days in the account's time zone, newest first (today included). */
+export function lastDays(now: Date, n: number, timeZone?: string | null): string[] {
+  const today = dayIn(now, timeZone);
+  const base = Date.parse(`${today}T12:00:00Z`);
+  return Array.from({ length: n }, (_, i) => isoDay(new Date(base - i * 86_400_000)));
+}
 
 // ---------------------------------------------------------------------------
 // OAuth
