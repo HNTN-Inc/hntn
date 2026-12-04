@@ -27,6 +27,8 @@ export default async function SourcesPage({ params, searchParams }: { params: Pr
     db.rpc("report_ads", { p_site: siteId, p_from: range.from.toISOString(), p_to: range.to.toISOString() }),
   ]);
   const ads = adsData as AdsReport | null;
+  // A site whose tag has never been seen has no "real leads" to compare: show "—", never 0.
+  const tagSeen = site.status !== "waiting_for_tag";
 
   // Entered monthly spend, mapped to the channel it pays for.
   const spendBy = new Map<string, number>();
@@ -74,10 +76,10 @@ export default async function SourcesPage({ params, searchParams }: { params: Pr
             <Card title="Truth gap: Google's count vs real leads" source="Google Ads (synced) · Sigmere tag">
               <dl className="grid grid-cols-3 gap-3">
                 <div><dt className="text-sm text-sg-muted">Google says</dt><dd className="font-display text-3xl font-semibold">{Math.round(ads.platform_conversions)}</dd><dd className="text-xs text-sg-muted">conversions</dd></div>
-                <div><dt className="text-sm text-sg-muted">Real leads</dt><dd className="font-display text-3xl font-semibold">{ads.leads}</dd><dd className="text-xs text-sg-muted">calls, forms, bookings</dd></div>
+                <div><dt className="text-sm text-sg-muted">Real leads</dt><dd className="font-display text-3xl font-semibold">{tagSeen ? ads.leads : "—"}</dd><dd className="text-xs text-sg-muted">calls, forms, bookings</dd></div>
                 <div><dt className="text-sm text-sg-muted">Booked</dt><dd className="font-display text-3xl font-semibold">{anyOutcomes ? ads.booked : "—"}</dd><dd className="text-xs text-sg-muted">{anyOutcomes ? "jobs" : "mark outcomes in Leads"}</dd></div>
               </dl>
-              <p className="mt-3 text-sm text-sg-ink-2">{gapWhy(ads)}</p>
+              <p className="mt-3 text-sm text-sg-ink-2">{tagSeen ? gapWhy(ads) : "Sigmere's tag isn't on this site yet, so it can't see the real leads. Google's number is shown for reference only until the tag is installed."}</p>
               <p className="mt-1 text-xs text-sg-muted">Spend {fmtMoney(ads.spend_cents, site.currency)} · {ads.clicks.toLocaleString("en-CA")} clicks. Real leads exclude spam, duplicates and tests.</p>
             </Card>
             <Card title="Keywords" source="Google Ads · leads matched by ad click">
