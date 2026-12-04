@@ -37,9 +37,9 @@ export async function CampaignsTable({ site, sp, outcomesKnown }: { site: SiteDe
   const real = (r: CampaignRow) => (outcomesKnown ? r.booked : r.leads);
   return (
     <Card title="Campaigns" source="Google Ads / Meta (synced) · Sigmere tag" className="mt-4">
-      {rows.length ? (
+      {rows.length ? (<>
         <Table head={["Campaign", "Spend", "Platform says", outcomesKnown ? "Real customers" : "Real leads", "Cost each", "Biggest drop-off"]} caption="Campaigns, most spend first">
-          {rows.map((r) => {
+          {rows.slice(0, sp.campaigns === "all" ? rows.length : 25).map((r) => {
             const d = drops.get(r.id);
             const n = real(r);
             return (
@@ -59,7 +59,10 @@ export async function CampaignsTable({ site, sp, outcomesKnown }: { site: SiteDe
             );
           })}
         </Table>
-      ) : (
+        {sp.campaigns !== "all" && rows.length > 25 && (
+          <Link href={withFilters(`/${site.id}/sources?tab=campaigns&campaigns=all`, sp)} scroll={false} className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-sg-signal-deep underline underline-offset-4">Show all {rows.length} campaigns</Link>
+        )}
+      </>) : (
         <p className="text-sm text-sg-ink-2">No campaign spend in this period.</p>
       )}
       <p className="mt-3 text-xs text-sg-muted">

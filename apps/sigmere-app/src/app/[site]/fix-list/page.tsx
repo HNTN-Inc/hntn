@@ -37,7 +37,7 @@ export default async function FixListPage({ params, searchParams }: { params: Pr
     tab === "history"
       ? db.from("changes").select("id, actor, kind, summary, created_at, undone_at").eq("site_id", siteId).order("created_at", { ascending: false }).limit(100)
       : Promise.resolve({ data: [] }),
-    db.from("recommendations").select("id, kind, title, why, impact, created_at").eq("site_id", siteId).eq("status", "open").order("created_at", { ascending: false }).limit(50),
+    db.from("recommendations").select("id, kind, title, why, impact, status, snooze_until, created_at").eq("site_id", siteId).in("status", ["open", "snoozed", "approved"]).order("created_at", { ascending: false }).limit(50),
   ]);
   const live = (fixes ?? []).filter((x) => x.status !== "preview");
   type Item = { id: string; cents: number | null; people: number | null; severity: string; title: string; detail: string | null; found: string; kind: string; href: string; action: string };
@@ -59,14 +59,16 @@ export default async function FixListPage({ params, searchParams }: { params: Pr
     kind: t.kind === "check" ? "tracking fix" : "alert", href: t.href, action: t.action,
   }));
   // Drafted recommendations (e.g. "Shift the budget" from the Area map): reviewed and approved here, never applied automatically.
-  const drafted: Item[] = (recs ?? []).map((r) => {
+  const now = Date.now();
+  const openRecs = (recs ?? []).filter((r) => r.status === "open" || (r.status === "snoozed" && r.snooze_until && new Date(r.snooze_until as string).getTime() < now));
+  const approved = (recs ?? []).filter((r) => r.status === "approved");
+  const drafted: Item[] = openRecs.map((r) => {
     const cents = ((r.impact as { cents_month?: number } | null)?.cents_month ?? null) || null;
     const area = String(r.kind).startsWith("area_shift");
-    const code = area && String(r.kind).includes(":") ? String(r.kind).split(":")[1] : null;
     return {
       id: `rec-${r.id}`, cents, people: null, severity: "info", title: r.title as string, detail: (r.why as string | null) ?? null,
       found: area ? "Sources › Area map" : "Recommendations", kind: "recommendation (your approval)",
-      href: area ? `/${siteId}/sources?tab=map${code ? `&pick=${code}` : ""}` : `/${siteId}/fix-list`, action: "Review",
+      href: `/${siteId}/fix-list/rec/${r.id}`, action: "Preview",
     };
   });
   const todo = rankFixes([...drops, ...drafted, ...others]);
@@ -115,6 +117,16 @@ export default async function FixListPage({ params, searchParams }: { params: Pr
                 </li>
               ))}
             </ol>
+          )}
+          {approved.length > 0 && (
+            <div className="mt-4 border-t border-sg-line-soft pt-3">
+              <h2 className="text-sm font-semibold">Approved, not applied yet ({approved.length})</h2>
+              <ul className="mt-1 flex flex-col gap-1 text-sm">
+                {approved.map((r) => (
+                  <li key={r.id as string}><Link href={`/${siteId}/fix-list/rec/${r.id}`} className="text-sg-signal-deep underline underline-offset-4">{r.title as string}</Link></li>
+                ))}
+              </ul>
+            </div>
           )}
           <p className="mt-4 border-t border-sg-line-soft pt-3 text-xs text-sg-muted">
             Ranked by money at stake a month (~ est., from the Journey Map over the last 30 days{jm?.valueLabel ? ` and your customer value: ${jm.valueLabel}` : ""}). Anything critical, like a silent tag, comes first because every other number depends on it. Drop-offs without a dollar figure show people lost{!jm?.valueLabel ? " (set your average customer value in Settings to price them)" : ""}. Nothing changes on your site or ad account without your approval.
