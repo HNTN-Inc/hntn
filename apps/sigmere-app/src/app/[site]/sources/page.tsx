@@ -8,6 +8,8 @@ import { Bars, Empty, Locked, Table, Td } from "@/components/report";
 import { FilterNote, PageHeader } from "@/components/PageHeader";
 import { pageFilters } from "@/lib/filters";
 import { tabOf } from "@/lib/nav";
+import { AreaMapTab } from "./_map";
+import { CampaignsTable } from "./_campaigns";
 
 export const dynamic = "force-dynamic";
 
@@ -88,9 +90,7 @@ export default async function SourcesPage({ params, searchParams }: { params: Pr
         <p className="mb-4 rounded-control bg-sg-line-soft px-3 py-2 text-sm text-sg-ink-2">Google Ads reports below cover all of the account for these dates; the traffic and page filters don&apos;t apply to them yet.</p>
       )}
 
-      {tab === "map" && (
-        <Locked title="Area map" unlock="Spend and customers by postal area (FSA), with what to cut, reduce or boost. Being built; it needs Google Ads connected for spend by area." />
-      )}
+      {tab === "map" && <AreaMapTab site={site} sp={sp} />}
       {(tab === "campaigns" || tab === "search") && (ads?.synced ? (
         <>
           <div className={tab === "campaigns" ? "grid gap-4 lg:grid-cols-2" : "hidden"}>
@@ -104,6 +104,7 @@ export default async function SourcesPage({ params, searchParams }: { params: Pr
               <p className="mt-1 text-xs text-sg-muted">Spend {fmtMoney(ads.spend_cents, site.currency)} · {ads.clicks.toLocaleString("en-CA")} clicks. Real leads exclude spam, duplicates and tests.</p>
             </Card>
           </div>
+          {tab === "campaigns" && <CampaignsTable site={site} sp={sp} outcomesKnown={anyOutcomes} />}
           <div className={tab === "search" ? "grid gap-4 lg:grid-cols-2" : "hidden"}>
             <Card title="Keywords" source="Google Ads · leads matched by ad click">
               {ads.keywords.length ? (

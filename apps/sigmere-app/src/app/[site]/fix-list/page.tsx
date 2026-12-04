@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Card } from "@hntn/sigmere-ui";
+import { Card, fmtMoney } from "@hntn/sigmere-ui";
+import { rankFixes, withFilters } from "@hntn/sigmere";
 import { supabaseServer } from "@hntn/core/supabase/server";
 import { siteDetail } from "@/lib/site-detail";
 import { needsYou } from "@/lib/report";
 import { tabOf } from "@/lib/nav";
+import { pageFilters } from "@/lib/filters";
+import { journeyData, REASON_ACTION } from "@/lib/journey";
 import { Empty, SEVERITY_LABEL } from "@/components/report";
 import { PageHeader } from "@/components/PageHeader";
 
@@ -26,14 +29,48 @@ export default async function FixListPage({ params, searchParams }: { params: Pr
   if (!site) notFound();
   const tab = tabOf("fix-list", sp.tab);
   const db = await supabaseServer();
-  const [todo, { data: fixes }, { data: changes }] = await Promise.all([
+  const [needs, jm, { data: fixes }, { data: changes }, { data: recs }] = await Promise.all([
     needsYou(siteId),
+    // drop-offs priced over the last 30 days (the fix list isn't filtered: it's everything that needs you)
+    journeyData(site, pageFilters({}).range, {}, "visited").catch((e) => { console.error("fix-list journey", e); return null; }),
     db.from("fixes").select("id, kind, title, status, live_at, approved_by, config").eq("site_id", siteId).in("status", ["live", "paused", "preview"]).order("live_at", { ascending: false, nullsFirst: false }),
     tab === "history"
       ? db.from("changes").select("id, actor, kind, summary, created_at, undone_at").eq("site_id", siteId).order("created_at", { ascending: false }).limit(100)
       : Promise.resolve({ data: [] }),
+    db.from("recommendations").select("id, kind, title, why, impact, created_at").eq("site_id", siteId).eq("status", "open").order("created_at", { ascending: false }).limit(50),
   ]);
   const live = (fixes ?? []).filter((x) => x.status !== "preview");
+  type Item = { id: string; cents: number | null; people: number | null; severity: string; title: string; detail: string | null; found: string; kind: string; href: string; action: string };
+  const drops: Item[] = (jm?.dropoff.drops ?? [])
+    .filter((d) => d.lost > 0 && d.enough && d.fix && d.monthlyCents !== 0)
+    .map((d) => {
+      const top = d.reasons.find((r) => r.key !== "came_back");
+      return {
+        id: `drop-${d.toKey}`, cents: d.monthlyCents, people: d.lost, severity: "info",
+        title: d.fix!, detail: top ? `${d.lost.toLocaleString("en-CA")} people left ${d.where} in the last 30 days. ${top.evidence}` : `${d.lost.toLocaleString("en-CA")} people left ${d.where} in the last 30 days.`,
+        found: `Journey Map › ${d.where}`, kind: top?.key === "outside" || top?.key === "bot" ? "recommendation" : "site fix (preview first)",
+        href: withFilters(`/${siteId}/${top ? REASON_ACTION[top.key] ?? `journey-map?stage=${d.toKey}` : `journey-map?stage=${d.toKey}`}`, {}),
+        action: "See how to fix",
+      };
+    });
+  const others: Item[] = needs.map((t) => ({
+    id: t.id, cents: null, people: null, severity: t.severity, title: t.title, detail: t.detail,
+    found: t.href.includes("tab=website") ? "Site health › Website" : t.href.includes("site-health") ? "Site health › Tracking" : "Customers",
+    kind: t.kind === "check" ? "tracking fix" : "alert", href: t.href, action: t.action,
+  }));
+  // Drafted recommendations (e.g. "Shift the budget" from the Area map): reviewed and approved here, never applied automatically.
+  const drafted: Item[] = (recs ?? []).map((r) => {
+    const cents = ((r.impact as { cents_month?: number } | null)?.cents_month ?? null) || null;
+    const area = String(r.kind).startsWith("area_shift");
+    const code = area && String(r.kind).includes(":") ? String(r.kind).split(":")[1] : null;
+    return {
+      id: `rec-${r.id}`, cents, people: null, severity: "info", title: r.title as string, detail: (r.why as string | null) ?? null,
+      found: area ? "Sources › Area map" : "Recommendations", kind: "recommendation (your approval)",
+      href: area ? `/${siteId}/sources?tab=map${code ? `&pick=${code}` : ""}` : `/${siteId}/fix-list`, action: "Review",
+    };
+  });
+  const todo = rankFixes([...drops, ...drafted, ...others]);
+  const money = (c: number) => fmtMoney(c, site.currency);
 
   return (
     <>
@@ -60,15 +97,14 @@ export default async function FixListPage({ params, searchParams }: { params: Pr
                 <li key={t.id} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-baseline gap-2">
-                      <span className="font-mono text-sm text-sg-muted" title="Dollars arrive with drop-off ranking; until then, most urgent first">—</span>
+                      <span className={`font-mono text-sm ${t.cents ? "font-semibold text-sg-leak-text" : "text-sg-muted"}`}>
+                        {t.cents ? `~${money(t.cents)}/mo` : t.people ? `${t.people.toLocaleString("en-CA")} people` : "—"}
+                      </span>
                       <h2 className="font-semibold">{t.title}</h2>
-                      <span className="rounded-full bg-sg-line-soft px-2 text-xs text-sg-ink-2">{SEVERITY_LABEL[t.severity] ?? t.severity}</span>
+                      {t.severity !== "info" && <span className="rounded-full bg-sg-line-soft px-2 text-xs text-sg-ink-2">{SEVERITY_LABEL[t.severity] ?? t.severity}</span>}
                     </div>
                     {t.detail && <p className="mt-1 text-sm text-sg-ink-2">{t.detail}</p>}
-                    <p className="mt-1 text-xs text-sg-muted">
-                      Found in: {t.href.includes("tab=website") ? "Site health › Website" : t.href.includes("site-health") ? "Site health › Tracking" : "Customers"}
-                      {" · "}Fix type: {t.kind === "check" ? "tracking fix" : "alert"}
-                    </p>
+                    <p className="mt-1 text-xs text-sg-muted">Found in: {t.found} · Fix type: {t.kind}</p>
                   </div>
                   <Link
                     href={t.href}
@@ -81,7 +117,7 @@ export default async function FixListPage({ params, searchParams }: { params: Pr
             </ol>
           )}
           <p className="mt-4 border-t border-sg-line-soft pt-3 text-xs text-sg-muted">
-            Ranked most urgent first. Once the Journey Map prices each drop-off, this list ranks by money at stake (~ est., with the source). Nothing changes on your site or ad account without your approval.
+            Ranked by money at stake a month (~ est., from the Journey Map over the last 30 days{jm?.valueLabel ? ` and your customer value: ${jm.valueLabel}` : ""}). Anything critical, like a silent tag, comes first because every other number depends on it. Drop-offs without a dollar figure show people lost{!jm?.valueLabel ? " (set your average customer value in Settings to price them)" : ""}. Nothing changes on your site or ad account without your approval.
           </p>
         </Card>
       )}

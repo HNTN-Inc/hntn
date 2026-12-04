@@ -164,3 +164,40 @@ Source: the v2 plan pack (kickoff, master plan v2.7, refinement spec) and the "v
   - Pro gating: there are no plans in the app yet, so Go deeper is open.
   - Google Ads reasons (ad/page match, wrong searches, location report).
   - "See all N" on the Customers "Dropped off" tab (batch 5).
+
+## v2 refinements, batch 5: customers, Overview, Sources, Area map, Fix list
+
+- **Customers.** Tabs: All · Paid · Booked · Waiting · Dropped off (counts from `customer_counts`).
+  - Columns: who, Journey Map chips, "Started by → closed by", status, value.
+  - "Dropped off" (`report_dropped`): visitors who started a form, a booking or checkout and didn't become a lead within 7 days. They stay anonymous ("Visitor #id").
+  - **Add an offline customer** (`add_offline_customer`): walk-in, referral, repeat, phone or other. No call tracking numbers.
+  - Export CSV holds journeys and outcomes only, with no names, emails or phones.
+- **Customer journey** (`/customers/:lead`, or `/customers/v-:visitor` for anonymous visitors):
+  - a story sentence and a timeline of visits
+  - per-visit page times and a leak insight linking to the same drop for everyone
+  - who gets credit and how common the path is
+  - Health-sensitive industries show generic page names next to a person's name.
+- **Overview.** Three new cards:
+  - "Lost to drop-off"
+  - a mini drop-off chart with the costliest step and "Preview the fix"
+  - the latest customers
+- **Sources › Campaigns.** Per campaign (`report_campaigns`): spend, what the platform says, real customers (booked, or real leads until outcomes are marked), cost each, the biggest drop-off, and "Why isn't it converting? →".
+- **Sources › Area map** (`report_areas` + `areas.ts`). Each postal area (FSA) gets one action:
+  - Cut: over $150/30 days and no customers
+  - Reduce: spend share − customer share over +3 pts
+  - Boost: under −3 pts with a customer
+  - Hold: otherwise
+  - Untapped: no spend, 30+ visits
+
+  Areas under 30 visits don't get Reduce or Boost. Other details:
+  - Waste banner, a metric switch, an area panel (facts, share bars, the area's drop-off, StatCan and benchmark context or "—"), the All areas table and CSV.
+  - "Shift the budget (preview)" drafts a recommendation in the Fix list. It never edits the ad account.
+  - Map shapes: MapLibre on a plain background (no paid tiles). When `fsa_boundaries` has no shape, areas show as tiles, which are also the keyboard and screen-reader way in.
+- **Fix list.** Drop-offs, drafted recommendations, alerts and tracking problems, in one list. Critical first, then ~$/month, then people lost.
+- **API:** `GET /api/sites/:id/areas?{filters}[&format=csv]`, `GET /api/sites/:id/areas/:fsa`, `GET /api/sites/:id/customers/export?tab=`.
+- **Not yet:**
+  - FSA shapes and households/income: needs the free Statistics Canada FSA boundary file, loaded into `fsa_boundaries`. Their site blocks automated download, so it has to be downloaded by hand.
+  - "People looking" per area: needs Keyword Planner.
+  - Drive time.
+  - US ZIP codes.
+  - Pro gating.

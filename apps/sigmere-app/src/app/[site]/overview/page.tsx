@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Card, fmtMoney, StatusDot } from "@hntn/sigmere-ui";
+import { Card, fmtMoney, MiniFlow, PathChips, StatusDot } from "@hntn/sigmere-ui";
 import {
   benchmarkSource, busiestTimes, change, channelLabel, clientValue, costPer, DAY_NAMES, formatBenchmark, funnel, hourLabel,
-  industryByKey, pickBenchmark, rangeLabel, unsupported, unsupportedNote, type ValueEstimateRow,
+  industryByKey, journeyChips, pickBenchmark, rangeLabel, unsupported, unsupportedNote, withFilters, type ValueEstimateRow,
 } from "@hntn/sigmere";
 import { supabaseServer } from "@hntn/core/supabase/server";
 import { siteDetail } from "@/lib/site-detail";
@@ -12,6 +12,8 @@ import { Bars, Empty, Locked, SEVERITY_LABEL, Table, Td, Tile } from "@/componen
 import { PageHeader } from "@/components/PageHeader";
 import { DetailSwitch } from "@/components/TopControls";
 import { pageFilters } from "@/lib/filters";
+import { journeyData } from "@/lib/journey";
+import { shortName, visitorLabel, visitsFor } from "@/lib/customers";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +30,7 @@ export default async function OverviewPage({ params, searchParams }: { params: P
   const industryLabel = site.industry ? industryByKey(site.industry)?.label ?? site.industry : null;
 
   const db = await supabaseServer();
-  const [{ cur, prev }, bench, needs, checks, web, { data: est }, { data: done }] = await Promise.all([
+  const [{ cur, prev }, bench, needs, checks, web, { data: est }, { data: done }, jm, { data: latestRaw }] = await Promise.all([
     overview(siteId, range, pf),
     benchmarksFor(place),
     needsYou(siteId),
@@ -36,7 +38,13 @@ export default async function OverviewPage({ params, searchParams }: { params: P
     detailed ? websiteReport(siteId, range, pf) : Promise.resolve(null),
     db.from("value_estimates").select("*").eq("industry", site.industry ?? ""),
     db.from("changes").select("id, summary, actor, created_at, undone_at").eq("site_id", siteId).in("actor", ["autopilot", "sigmere_ai"]).gte("created_at", new Date(Date.now() - 7 * 86_400_000).toISOString()).order("created_at", { ascending: false }).limit(5),
+    journeyData(site, range, pf, "visited").catch((e) => { console.error("overview journey", e); return null; }),
+    db.from("leads").select("id, ts, kind, status, visitor_id, offline, value_cents, fields_safe").eq("site_id", siteId).eq("is_test", false).eq("is_spam", false).is("dedupe_of", null)
+      .gte("ts", range.from.toISOString()).lt("ts", range.to.toISOString()).order("ts", { ascending: false }).limit(5),
   ]);
+  type LatestRow = { id: string; ts: string; kind: string; status: string; visitor_id: string | null; offline: string | null; value_cents: number | null; fields_safe: Record<string, unknown> | null };
+  const latest = (latestRaw ?? []) as LatestRow[];
+  const latestVisits = await visitsFor(siteId, new Map(latest.filter((l) => l.visitor_id).map((l) => [l.visitor_id!, new Date(l.ts)])), { maxVisits: 8 }).catch(() => new Map());
 
   const money = (c: number | null) => (c == null ? "—" : fmtMoney(c, site.currency));
   const outcomesKnown = cur.with_outcome > 0;
@@ -119,6 +127,70 @@ export default async function OverviewPage({ params, searchParams }: { params: P
     </Card>
   );
 
+  const dd = jm?.dropoff ?? null;
+  const worst = dd && dd.costliest !== null ? dd.drops[dd.costliest] : null;
+  const lostTile = (
+    <Tile
+      label="Lost to drop-off"
+      text={dd?.monthlyCents != null ? `~${money(dd.monthlyCents)}` : "—"}
+      note={dd?.monthlyCents != null ? `est. a month, all steps · value ${jm?.valueLabel ?? ""}` : !jm ? "Couldn't load the Journey Map" : !jm.valueLabel ? "Set your average customer value in Settings to see this in dollars" : "Needs a normal rate for at least one step (3 months of your own history or local benchmarks)"}
+    />
+  );
+  const dropCard = (
+    <Card title="Where visitors drop off">
+      {!jm ? (
+        <p className="text-sm text-sg-ink-2">Couldn&apos;t load the Journey Map. Try again in a minute.</p>
+      ) : !dd || !dd.total ? (
+        <p className="text-sm text-sg-ink-2">No visitors in this period yet. The chart fills in as people visit.</p>
+      ) : (
+        <>
+          <MiniFlow data={dd} />
+          {worst && (
+            <div className="mt-4 rounded-control bg-sg-leak-tint p-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-sg-leak-text">{(worst.monthlyCents ?? 0) > 0 ? "Costs you the most" : "Most people lost"}</p>
+              <p className="mt-1 text-sm">
+                <strong>{worst.lost.toLocaleString("en-CA")} people</strong> left {worst.where}
+                {worst.reasons[0] && worst.enough && worst.reasons[0].key !== "came_back" ? `, most often: ${worst.reasons[0].what.toLowerCase()}` : ""}.
+                {(worst.monthlyCents ?? 0) > 0 ? ` About ${money(worst.monthlyCents!)} a month (est.).` : ""}
+              </p>
+              {worst.fix && (
+                <Link href={withFilters(`/${siteId}/fix-list?tab=todo`, sp)} className="mt-2 inline-flex min-h-11 items-center rounded-button bg-sg-signal px-4 text-sm font-medium text-white hover:bg-sg-signal-deep">Preview the fix</Link>
+              )}
+            </div>
+          )}
+        </>
+      )}
+      <Link href={withFilters(`/${siteId}/journey-map`, sp)} className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-sg-signal-deep underline underline-offset-4">Open Journey Map</Link>
+    </Card>
+  );
+  const STATUS_WORD: Record<string, string> = { new: "Waiting", booked: "Booked", showed: "Showed", won: "Paid", lost: "Not a fit", unknown: "—" };
+  const latestCard = (
+    <Card title="Latest customers">
+      {latest.length ? (
+        <ul className="flex flex-col divide-y divide-sg-line-soft">
+          {latest.map((l) => (
+            <li key={l.id} className="py-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <Link href={withFilters(`/${siteId}/customers/${l.id}`, sp)} className="font-medium underline-offset-4 hover:underline">
+                  {shortName(l.fields_safe) ?? (l.offline ? "Offline customer" : l.kind === "call" ? "Phone call" : visitorLabel(l.visitor_id))}
+                </Link>
+                <span className="text-xs text-sg-muted">
+                  {new Date(l.ts).toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: site.timezone })} · {l.status === "won" && l.value_cents != null ? `Paid ${money(l.value_cents)}` : STATUS_WORD[l.status] ?? l.status}
+                </span>
+              </div>
+              <div className="mt-1">
+                <PathChips chips={journeyChips(l.visitor_id ? latestVisits.get(l.visitor_id) ?? [] : [], { kind: "lead", lead: l.kind as "call", status: l.status, offline: l.offline }, 6)} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-sg-ink-2">No customers in this period yet.</p>
+      )}
+      <Link href={withFilters(`/${siteId}/customers`, sp)} className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-sg-signal-deep underline underline-offset-4">All customers</Link>
+    </Card>
+  );
+
   if (!detailed) {
     return (
       <>
@@ -137,6 +209,13 @@ export default async function OverviewPage({ params, searchParams }: { params: P
           {top ? <> · most from <strong className="font-semibold">{channelLabel(top.channel)}</strong></> : null}
           {cur.spam_blocked > 0 && <span className="text-sg-ink-2"> · {cur.spam_blocked} spam kept out</span>}
         </p>
+        <div className="mt-4 grid gap-4 lg:grid-cols-[1.3fr_1fr]">
+          {dropCard}
+          <div className="flex flex-col gap-4">
+            {lostTile}
+            {latestCard}
+          </div>
+        </div>
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           {steps}
           {sources}
@@ -237,10 +316,19 @@ export default async function OverviewPage({ params, searchParams }: { params: P
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Locked title="Journeys" unlock="Common paths to a lead, and which source starts, helps and closes. Arrives with the Journeys page." />
-        <Locked title="Map" unlock="Leads and spend by postal area. Arrives with the Map page; spend needs Google Ads." />
-        <Locked title="Leaks" unlock={value ? `Leaks in dollars use your client value (${value.state === "local_estimate" ? "~" : ""}${fmtMoney(value.cents, site.currency)} ${value.label}). Arrives with the Leaks page.` : "Leaks in dollars need a value for a new client (set it in Settings)."} />
+      <div className="mt-4 grid gap-4 lg:grid-cols-[1.3fr_1fr]">
+        {dropCard}
+        <div className="flex flex-col gap-4">
+          {lostTile}
+          {latestCard}
+        </div>
+      </div>
+
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <Card title="Area map">
+          <p className="text-sm text-sg-ink-2">Spend and customers by postal area, with what to cut, reduce or boost.</p>
+          <Link href={withFilters(`/${siteId}/sources?tab=map`, sp)} className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-sg-signal-deep underline underline-offset-4">Open the Area map</Link>
+        </Card>
         <Locked title="AI changes and live fixes" unlock="Every change Sigmere makes, with its result and Undo. Arrives with site fixes." />
       </div>
     </>
