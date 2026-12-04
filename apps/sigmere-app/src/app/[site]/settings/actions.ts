@@ -44,3 +44,14 @@ export async function saveCrossDomains(siteId: string, _prev: FormState, form: F
   revalidatePath(`/${siteId}/settings`);
   return { ok: true, message: "Saved. The tag picks this up within 5 minutes." };
 }
+
+/** The business owner takes the workspace back from its agency. The database checks it's the owner. */
+export async function leaveAgency(siteId: string): Promise<{ ok: boolean; message: string }> {
+  const db = await supabaseServer();
+  const { data: site } = await db.from("sites").select("workspace_id").eq("id", siteId).maybeSingle();
+  if (!site) return { ok: false, message: "Not found." };
+  const { error } = await db.rpc("detach_from_agency", { p_ws: site.workspace_id });
+  if (error) return { ok: false, message: "Only this business's owner can do this." };
+  revalidatePath(`/${siteId}`, "layout");
+  return { ok: true, message: "Done. The agency's team no longer has access." };
+}

@@ -5,7 +5,7 @@ import { industryByKey, SPEND_PLATFORMS } from "@hntn/sigmere";
 import { supabaseServer } from "@hntn/core/supabase/server";
 import { siteDetail, snippetFor } from "@/lib/site-detail";
 import { Locked, PageTitle } from "@/components/report";
-import { CrossDomainForm, SpendForm } from "./client";
+import { CrossDomainForm, LeaveAgency, SpendForm } from "./client";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +20,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ site:
     const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
     return { value: d.toISOString().slice(0, 10), label: d.toLocaleDateString("en-CA", { month: "long", year: "numeric", timeZone: "UTC" }) };
   });
+  const { data: agency } = (await db.rpc("workspace_agency", { p_ws: site.workspace_id })) as { data: { id: string; name: string } | null };
   const { data: spend } = await db.from("manual_spend").select("month, platform, amount_cents").eq("site_id", siteId).gte("month", months[3]!.value);
   const existing: Record<string, Record<string, number>> = {};
   for (const r of spend ?? []) (existing[r.month as string] ??= {})[r.platform as string] = r.amount_cents as number;
@@ -57,6 +58,19 @@ export default async function SettingsPage({ params }: { params: Promise<{ site:
         <Card title="Connections">
           <p className="text-sm text-sg-ink-2">Google Ads, GoHighLevel and one-tap outcome emails.</p>
           <Link href={`/${siteId}/connections`} className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-sg-signal-deep underline underline-offset-4">See connections</Link>
+        </Card>
+        <Card title="Developers & integrations">
+          <p className="text-sm text-sg-ink-2">API keys, webhooks and apps connected to this workspace (for example your agency&apos;s tools).</p>
+          <Link href={`/developers/${site.workspace_id}`} className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-sg-signal-deep underline underline-offset-4">Open Developers</Link>
+        </Card>
+        <Card title="Agency">
+          {agency ? (
+            <><p className="text-sm text-sg-ink-2">Managed by <strong>{agency.name}</strong>. Their team can see and work on this workspace.</p>
+            <LeaveAgency siteId={siteId} agency={agency.name} />
+          </>
+          ) : (
+            <p className="text-sm text-sg-ink-2">Not part of an agency. If you run one, <Link href="/agency" className="font-medium text-sg-signal-deep underline underline-offset-4">set up your agency workspace</Link> and bring this business in.</p>
+          )}
         </Card>
         <Locked title="Team, reports and data export" unlock="Team roles, client links and CSV export arrive with the agency and reports phase." />
       </div>

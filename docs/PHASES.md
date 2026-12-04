@@ -9,8 +9,8 @@ One PR per phase, in order. Each gets a preview, a gap list, and John's OK befor
 | 2 | Onboarding, auto-detect, benchmarks v1 | Merged |
 | 3 | Overview, Leads, Sources, Website, Tracking, tracking check, alerts | Merged |
 | 4 | Google Ads + money loop, GHL outcomes, owner outcome emails | Merged |
-| 5 | **Accuracy core** (docs/DIRECTION.md §1): daily reconciliation against ground truth (GHL leads read-only, lead inbox, owner count, test leads), accuracy scorecard + states, missed-lead log, accuracy-drop alert, every number labelled with its accuracy state, conversion uploads and AI gated on `accurate` | In review |
-| 6 | Integration foundation (DIRECTION.md §2): agency workspaces in the UI, API keys, public API v1, Connect flow, webhooks, white-label per connection; Hinton Ad as customer #1; AGENCY-ONBOARDING.md | |
+| 5 | **Accuracy core** (docs/DIRECTION.md §1): daily reconciliation against ground truth (GHL leads read-only, lead inbox, owner count, test leads), accuracy scorecard + states, missed-lead log, accuracy-drop alert, every number labelled with its accuracy state, conversion uploads and AI gated on `accurate` | Merged |
+| 6 | Integration foundation (DIRECTION.md §2): agency workspaces in the UI, API keys, public API v1, Connect flow, webhooks, white-label per connection; Hinton Ad as customer #1; AGENCY-ONBOARDING.md | In review |
 | 7 | Journeys, Map, Leaks, Needs you, Insights, Ask | |
 | 8 | Fixes, A/B tests, AI actions, Autopilot, scorecards (all gated on accuracy) | |
 | 9 | Reports, sharing, public free check, sigmere.com launch, other agencies | |
@@ -107,3 +107,17 @@ Order changed on Dec 4, 2026 when docs/DIRECTION.md merged. Phases 3 and 4 had a
 - **Owner emails stay off by default** (weekly count, like the outcome questions): they go to real inboxes.
 - **New settings:** `SIGMERE_INBOX_DOMAIN` (receiving domain added in Resend, e.g. `in.sigmere.com`; its MX value is copied from the Resend dashboard) and `RESEND_WEBHOOK_SECRET` (the `email.received` webhook → `/api/inbound/resend`). Without them the inbox card says it isn't switched on; everything else works.
 - **Job:** pg_cron `sigmere-accuracy` hourly at :25 → `/api/jobs/accuracy` (same Vault bearer secret as the loop).
+- **Lead inbox for businesses without a CRM:** after merge, Resend's API key on sigmere-app must be able to read received email (a sending-only key can't). Neurologik isn't in GoHighLevel (it books through Jane App), so its ground truth is the lead inbox on its Squarespace forms.
+
+## Phase 6 decisions (integration foundation)
+- **Hinton Ad is customer #1 and uses only the public pieces:** agency workspace, API key, webhooks, white-label. No private route into the engine. `hinton-ad-app` and `tag.hintonad.com` are untouched.
+- **Agencies:** `workspaces.parent_workspace_id` (Phase 0) is now used in the UI (`/agency`, All clients). A business joins an agency only if its owner and an agency admin agree (`attach_to_agency`). The owner can always leave (Settings → Agency). An agency can let a client go only once the client has an owner of its own, so data is never left with nobody. Agencies can't be clients. Raw updates to a workspace can change only its name; agency links, kind and white-label go through checked functions.
+- **API v1** (`/api/v1`, docs/API.md): read workspaces, sites (with tag snippet), leads (keyset paging), sources, scorecard; write outcomes; agency keys can add clients. 600 requests/minute per token. Unknown or unreachable ids are `404`, never `403`, so ids can't be probed. **No contact details over the API or webhooks:** CRMs already have them; `sg_vid` joins the two.
+- **Tokens:** `sgk_` API keys (workspace admins), `sgc_` Connect tokens. Shown once, stored as SHA-256, revocable. An agency key reaches its clients.
+- **Outcomes through the API** follow CRM-sync rules: never backwards (lost always allowed), repeats are no-ops, recorded with `outcomes.via = api:<key prefix>`. They feed the money loop the same way.
+- **Connect Sigmere:** OAuth 2.0 authorization code, optional PKCE S256, exact redirect match, 10-minute single-use codes. Bad app ids or redirects show an error page and are never redirected. Tokens don't expire; they're revoked by the business (Developers → Disconnect), the app (`/oauth/revoke`) or removing the app.
+- **Webhooks:** `lead.created`, `lead.outcome`, `accuracy.changed`, `tag.silent`, queued by database triggers. The triggers can never block a lead from being saved: a failure is written to `error_log` instead. Signed the Standard Webhooks way, with the secret in Vault. Sent by `/api/jobs/webhooks` (pg_cron every minute, and only when something is due). Retried for about 2 days, never following redirects. `410` switches an endpoint off, and so does failing for 3 days. Endpoints must be public https host names. Deliveries are kept 30 days.
+- **White-label lives on the agency** (`workspaces.white_label`): name, product names, logo, accent colour, tag domain. It's off until the agency switches it on. When on, the agency's clients see the agency's mark in the app. The tag domain is used in snippets only once `tag_domain_verified` is set, which no user can set: that's the separate, approved switch-over step.
+- **Not in this phase:** emailing install steps to a client's developer, per-client roles and client view-only links (reports phase), cost per booked job and the local benchmark per client on All clients (reports phase), managing webhooks through the API.
+- **Jobs:** pg_cron `sigmere-webhooks` (every minute, calls the app only when deliveries are due) and `sigmere-webhooks-prune` (daily).
+

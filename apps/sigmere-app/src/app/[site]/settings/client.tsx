@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { Button } from "@hntn/sigmere-ui";
-import { saveCrossDomains, saveSpend, type FormState } from "./actions";
+import { leaveAgency, saveCrossDomains, saveSpend, type FormState } from "./actions";
 
 const INIT: FormState = { ok: null, message: "" };
 
@@ -48,5 +48,19 @@ export function CrossDomainForm({ siteId, domains }: { siteId: string; domains: 
       <div><Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save domains"}</Button></div>
       <p role="status" className={`min-h-5 text-sm ${state.ok === false ? "text-sg-danger" : "text-sg-ink-2"}`}>{state.message}</p>
     </form>
+  );
+}
+
+export function LeaveAgency({ siteId, agency }: { siteId: string; agency: string }) {
+  const [msg, setMsg] = useState<{ ok: boolean; message: string } | null>(null);
+  const [pending, setPending] = useState(false);
+  return (
+    <div className="mt-2">
+      <Button variant="secondary" disabled={pending} onClick={async () => {
+        if (!confirm(`Remove ${agency}'s access to this workspace? Your data stays with you.`)) return;
+        setPending(true); setMsg(await leaveAgency(siteId)); setPending(false);
+      }}>Leave {agency}</Button>
+      <p role="status" className={`mt-2 min-h-5 text-sm ${msg && !msg.ok ? "text-sg-danger" : "text-sg-ink-2"}`}>{msg?.message}</p>
+    </div>
   );
 }

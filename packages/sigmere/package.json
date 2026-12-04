@@ -14,7 +14,9 @@
     "./google-ads": "./src/google-ads.ts",
     "./loop": "./src/loop.ts",
     "./outcomes": "./src/outcomes.ts",
-    "./accuracy": "./src/accuracy.ts"
+    "./accuracy": "./src/accuracy.ts",
+    "./integration": "./src/integration.ts",
+    "./hash": "./src/hash.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
