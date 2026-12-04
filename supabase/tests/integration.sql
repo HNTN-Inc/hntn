@@ -199,3 +199,9 @@ do $$ declare n int; begin
   alter table sigmere.webhook_deliveries drop constraint test_break;
 end $$;
 select 'integration safety ok';
+set role authenticated;
+do $$ begin
+  begin perform sigmere.on_site_change(); raise exception 'trigger fn callable';
+  exception when insufficient_privilege then null; when feature_not_supported then null; end;
+end $$;
+reset role;

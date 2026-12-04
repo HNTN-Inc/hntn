@@ -334,6 +334,8 @@ exception when others then
 end $$;
 drop trigger if exists sites_webhook on sigmere.sites;
 create trigger sites_webhook after update of accuracy_state, status on sigmere.sites for each row execute function sigmere.on_site_change();
+-- trigger functions run only as triggers
+revoke all on function sigmere.on_lead_created(), sigmere.on_outcome(), sigmere.on_site_change() from public, anon, authenticated;
 
 -- The API's lead list: newest first, keyset-paged on (ts, id). Test and spam leads only when asked for.
 create or replace function sigmere.api_leads(p_site uuid, p_since timestamptz, p_until timestamptz, p_after_ts timestamptz, p_after_id uuid,
