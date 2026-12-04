@@ -5,7 +5,8 @@ import { AREA_ACTIONS, type AreaAction } from "@hntn/sigmere";
 import { supabaseServer } from "@hntn/core/supabase/server";
 import { siteDetail } from "@/lib/site-detail";
 import { Table, Td } from "@/components/report";
-import { RecDecision } from "../../client";
+import { ApplyInGoogleAds, RecDecision } from "../../client";
+import type { ApplyCheck } from "../../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -18,10 +19,14 @@ export default async function RecommendationPage({ params }: { params: Promise<{
   const site = await siteDetail(siteId);
   if (!site) notFound();
   const db = await supabaseServer();
+  const [{ data: canAdmin }, { data: conn }] = await Promise.all([
+    db.rpc("can_admin", { ws: site.workspace_id }),
+    db.from("connections").select("status, external_account_id").eq("site_id", siteId).eq("provider", "google_ads").maybeSingle(),
+  ]);
   const { data: rec } = await db.from("recommendations").select("id, kind, title, why, impact, payload, status, decided_at, snooze_until, created_at").eq("site_id", siteId).eq("id", id).maybeSingle();
   if (!rec) notFound();
   const money = (c: number) => fmtMoney(c, site.currency);
-  const payload = (rec.payload ?? {}) as { platform?: string; changes?: Change[]; range?: { from: string; to: string } };
+  const payload = (rec.payload ?? {}) as { platform?: string; changes?: Change[]; range?: { from: string; to: string }; check?: ApplyCheck; applied?: { at: string; ops: { label: string }[] } };
   const impact = (rec.impact ?? {}) as { cents_month?: number; source?: string };
   const changes = payload.changes ?? [];
   const area = String(rec.kind).startsWith("area_shift");
@@ -63,9 +68,18 @@ export default async function RecommendationPage({ params }: { params: Promise<{
       <Card title="Your decision">
         <RecDecision siteId={siteId} id={rec.id as string} status={rec.status as string} />
         <p className="mt-2 text-xs text-sg-muted">
-          Approving records your OK in History. Nothing changes in your ad account from here: you (or your agency) apply it in Google Ads, or Sigmere does once AI changes are switched on, with one more check before anything goes live. Every change can be undone.
+          Approving records your OK in History. It doesn&apos;t change your ad account: applying is a separate step below, with Google checking it first. Every change can be undone.
         </p>
       </Card>
+
+      {area && ["approved", "applied"].includes(rec.status as string) && (
+        <Card title="Apply in Google Ads" source="Google Ads location targeting">
+          <ApplyInGoogleAds siteId={siteId} id={rec.id as string} status={rec.status as string}
+            canApply={!!canAdmin && conn?.status === "active" && !!conn.external_account_id}
+            check={payload.check ?? null} applied={payload.applied ?? null} />
+          <p className="mt-2 text-xs text-sg-muted">Only exclusions (which narrow who sees your ads) and bid adjustments Google actually uses are applied. Adding new areas is never done for you. Undo removes exactly what was added and restores old bid adjustments.</p>
+        </Card>
+      )}
     </div>
   );
 }

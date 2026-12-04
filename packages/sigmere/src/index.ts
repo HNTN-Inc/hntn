@@ -17,3 +17,4 @@ export * from "./journey.ts";
 export * from "./customers.ts";
 export * from "./fixlist.ts";
 export * from "./areas.ts";
+export * from "./ads-apply.ts";

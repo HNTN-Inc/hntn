@@ -217,3 +217,20 @@ Source: the v2 plan pack (kickoff, master plan v2.7, refinement spec) and the "v
   The script refuses coordinates that aren't in longitude/latitude.
 - **Overflow:** All areas and Campaigns show 25 rows, then "Show all N". The selected area always stays visible.
 - **Contrast:** every area tile and metric shade passes 4.5:1 (the darkest-but-one shade was darkened).
+
+## Applying approved Area map changes in Google Ads
+
+The flow, on the recommendation page (`/fix-list/rec/:id`), for a workspace owner or admin only:
+1. Approve.
+2. **Check with Google.** The exact operations go to Google with `validateOnly`, which changes nothing. The plan's fingerprint is saved.
+3. Tick "I want to change my live Google Ads account now".
+4. **Apply N changes.** It runs only if the check passed within the last 30 minutes and the account still gives the same fingerprint. All operations go through or none do. A double click can't apply twice.
+5. **Undo in Google Ads.** Removes exactly the exclusions that were added and restores the old bid adjustments.
+
+What gets applied (`packages/sigmere/src/ads-apply.ts`, tested):
+- Cut → the postal area is added as an **excluded** location on each campaign that spent there. This only narrows who sees the ads.
+- Reduce / Boost → the bid adjustment changes, only with manual CPC bidding and only on a postal area the campaign already targets on its own. Smart Bidding ignores these adjustments, so those are skipped with the reason.
+- Untapped → never applied. Adding a location widens targeting.
+- At most 50 operations per apply.
+
+Each apply and undo is logged in History (`changes.kind = google_ads_locations`) with the Google resource names.
