@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, fmtMoney } from "@hntn/sigmere-ui";
-import { CHANNEL_LABELS, channelLabel, clientValue, industryByKey, parseRange, type ValueEstimateRow } from "@hntn/sigmere";
+import { channelLabel, clientValue, hasSegment, industryByKey, rangeLabel, type ValueEstimateRow } from "@hntn/sigmere";
 import { supabaseServer } from "@hntn/core/supabase/server";
 import { siteDetail } from "@/lib/site-detail";
-import { Empty, PageTitle, Table, Td } from "@/components/report";
+import { Empty, Table, Td } from "@/components/report";
+import { PageHeader } from "@/components/PageHeader";
+import { pageFilters } from "@/lib/filters";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +25,7 @@ export default async function LeadsPage({ params, searchParams }: { params: Prom
   const sp = await searchParams;
   const site = await siteDetail(siteId);
   if (!site) notFound();
-  const range = parseRange(sp);
+  const { f, range, pf } = pageFilters(sp);
   const page = Math.max(0, Number(sp.page ?? 0) || 0);
   const showSpam = sp.spam === "1";
 
@@ -34,14 +36,20 @@ export default async function LeadsPage({ params, searchParams }: { params: Prom
     .eq("site_id", siteId)
     .eq("is_test", false)
     .gte("ts", range.from.toISOString())
+    .lt("ts", range.to.toISOString())
     .order("ts", { ascending: false });
+  // Global filters (traffic, platform, campaign, page, device, area, visitor) go through the shared builder.
+  if (hasSegment(f)) {
+    const { data: ids, error: fe } = await db.rpc("f_leads", { p_site: siteId, p_from: range.from.toISOString(), p_to: range.to.toISOString(), p_f: pf }).select("id").limit(5000);
+    if (fe) throw new Error(fe.message);
+    q = q.in("id", ((ids ?? []) as { id: string }[]).map((r) => r.id).concat("00000000-0000-0000-0000-000000000000"));
+  }
   if (!showSpam) q = q.eq("is_spam", false).is("dedupe_of", null);
   if (sp.kind && KINDS[sp.kind]) q = q.eq("kind", sp.kind);
   if (sp.status && STATUS[sp.status]) q = q.eq("status", sp.status);
   const { data, count, error } = await q.range(page * PAGE, page * PAGE + PAGE - 1);
   if (error) throw new Error(error.message);
-  let leads = (data ?? []) as unknown as Lead[];
-  if (sp.source) leads = leads.filter((l) => (l.last_touch?.source?.channel ?? "direct") === sp.source);
+  const leads = (data ?? []) as unknown as Lead[];
 
   const sessionIds = [...new Set(leads.map((l) => l.session_id).filter(Boolean))] as string[];
   const [{ data: sessions }, { data: est }] = await Promise.all([
@@ -69,7 +77,7 @@ export default async function LeadsPage({ params, searchParams }: { params: Prom
 
   return (
     <>
-      <PageTitle title="Leads" sub={`Last ${range.days} days · calls tapped, forms sent and bookings, from the Sigmere tag`} />
+      <PageHeader siteId={siteId} title="Customers" sub={`${rangeLabel(f)} · every journey that ended in a call, form or booking, from the Sigmere tag`} sp={sp} />
       <Card>
         <div className="mb-4 flex flex-col gap-2">
           <div className="flex flex-wrap gap-2" role="group" aria-label="Kind">
@@ -81,15 +89,6 @@ export default async function LeadsPage({ params, searchParams }: { params: Prom
             {["new", "booked", "won", "lost"].map((k) => <Link key={k} className={chip(sp.status === k)} href={qs("status", k)}>{STATUS[k]}</Link>)}
             <Link className={chip(showSpam)} href={qs("spam", showSpam ? null : "1")}>{showSpam ? "Hiding nothing" : "Show spam & duplicates"}</Link>
           </div>
-          <form className="flex flex-wrap items-center gap-2" action="">
-            {Object.entries(sp).filter(([k, v]) => k !== "source" && k !== "page" && v != null).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-            <label htmlFor="source" className="text-sm text-sg-ink-2">Source</label>
-            <select id="source" name="source" defaultValue={sp.source ?? ""} className="min-h-11 rounded-control border border-sg-line bg-sg-surface px-3 text-sm">
-              <option value="">All sources</option>
-              {Object.entries(CHANNEL_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-            </select>
-            <button className="min-h-11 rounded-button border border-sg-line px-3 text-sm">Apply</button>
-          </form>
         </div>
 
         {leads.length === 0 ? (
@@ -97,11 +96,11 @@ export default async function LeadsPage({ params, searchParams }: { params: Prom
             {count ? "Try fewer filters." : "When someone taps your phone number, sends a form or books, it appears here within a minute with where they came from."}
           </Empty>
         ) : (
-          <Table head={["When", "Kind", "Source", "Landing page", "Area", "Status", "Value"]} caption="Leads">
+          <Table head={["When", "Kind", "Source", "Landing page", "Area", "Status", "Value"]} caption="Customers">
             {leads.map((l) => (
               <tr key={l.id} className={l.is_spam || l.dedupe_of ? "text-sg-muted" : ""}>
                 <Td first>
-                  <Link href={`/${siteId}/leads/${l.id}`} className="underline-offset-4 hover:underline">
+                  <Link href={`/${siteId}/customers/${l.id}`} className="underline-offset-4 hover:underline">
                     {new Date(l.ts).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: site.timezone })}
                   </Link>
                 </Td>

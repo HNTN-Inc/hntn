@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { Button } from "@hntn/sigmere-ui";
-import { leaveAgency, saveCrossDomains, saveSpend, type FormState } from "./actions";
+import { decideDomain, leaveAgency, saveAllowedDomains, saveCrossDomains, saveSpend, type FormState } from "./actions";
 
 const INIT: FormState = { ok: null, message: "" };
 
@@ -48,6 +48,46 @@ export function CrossDomainForm({ siteId, domains }: { siteId: string; domains: 
       <div><Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save domains"}</Button></div>
       <p role="status" className={`min-h-5 text-sm ${state.ok === false ? "text-sg-danger" : "text-sg-ink-2"}`}>{state.message}</p>
     </form>
+  );
+}
+
+export function AllowedDomainsForm({ siteId, domains, main }: { siteId: string; domains: string[]; main: string }) {
+  const [state, action, pending] = useActionState(saveAllowedDomains.bind(null, siteId), INIT);
+  const extra = domains.filter((d) => d !== main && d !== `www.${main}`);
+  return (
+    <form action={action} className="flex flex-col gap-2">
+      <label className="flex flex-col gap-1 text-sm">
+        <span className="font-medium">Allowed domains</span>
+        <span className="text-sg-ink-2">{main} and its subdomains are always allowed. Add landing-page, booking or shop domains, one per line.</span>
+        <textarea name="domains" rows={3} defaultValue={extra.join("\n")} placeholder="lp.yourclinic.ca" className="rounded-control border border-sg-line p-3 font-mono text-sm" />
+      </label>
+      <div><Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save allowed domains"}</Button></div>
+      <p role="status" className={`min-h-5 text-sm ${state.ok === false ? "text-sg-danger" : "text-sg-ink-2"}`}>{state.message}</p>
+    </form>
+  );
+}
+
+export function UnverifiedQueue({ siteId, rows }: { siteId: string; rows: { hostname: string; hits: number; last_seen: string; example_path: string | null }[] }) {
+  const [msg, setMsg] = useState<FormState | null>(null);
+  const [pending, setPending] = useState<string | null>(null);
+  const go = async (host: string, approve: boolean) => { setPending(host); setMsg(await decideDomain(siteId, host, approve)); setPending(null); };
+  return (
+    <div>
+      <h3 className="text-sm font-medium">Unverified domains</h3>
+      <p className="text-sm text-sg-ink-2">Your tag ran on these sites. Nothing from them is counted until you add them (this stops copied tags and staging sites).</p>
+      <ul className="mt-2 flex flex-col divide-y divide-sg-line-soft">
+        {rows.map((r) => (
+          <li key={r.hostname} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span className="text-sm">Seen on <b className="font-mono">{r.hostname}</b>{r.example_path ? <span className="text-sg-muted"> ({r.example_path})</span> : null}. Add it? <span className="text-xs text-sg-muted">{r.hits} visit batches ignored</span></span>
+            <span className="flex gap-2">
+              <Button type="button" disabled={pending === r.hostname} onClick={() => go(r.hostname, true)}>Add it</Button>
+              <Button type="button" variant="quiet" disabled={pending === r.hostname} onClick={() => go(r.hostname, false)}>Ignore</Button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p role="status" className={`min-h-5 text-sm ${msg && !msg.ok ? "text-sg-danger" : "text-sg-ink-2"}`}>{msg?.message}</p>
+    </div>
   );
 }
 

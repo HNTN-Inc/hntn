@@ -101,6 +101,24 @@ export function originAllowed(site: SiteForIngest, origin: string | null): boole
   return allowed.some((d) => under(h, d));
 }
 
+/**
+ * The hostname to put in the "Unverified domain" queue, or null when it isn't a real public site
+ * (localhost, IP addresses, file:, browser extensions).
+ */
+export function unverifiedHost(origin: string | null): { host: string; path: string | null } | null {
+  if (!origin) return null;
+  let u: URL;
+  try {
+    u = new URL(origin);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+  const host = u.hostname.toLowerCase().replace(/^www\./, "");
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) || /^[\d.]+$/.test(host) || host.endsWith(".localhost") || host.endsWith(".local")) return null;
+  return { host, path: u.pathname === "/" ? null : u.pathname.slice(0, 300) };
+}
+
 function pathOf(u: string): string | null {
   try {
     return new URL(u).pathname.slice(0, 500);

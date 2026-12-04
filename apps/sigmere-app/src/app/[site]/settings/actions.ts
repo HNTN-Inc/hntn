@@ -45,6 +45,38 @@ export async function saveCrossDomains(siteId: string, _prev: FormState, form: F
   return { ok: true, message: "Saved. The tag picks this up within 5 minutes." };
 }
 
+const DOMAIN = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+const cleanDomain = (d: string) => d.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/[/?#].*$/, "").replace(/:\d+$/, "").replace(/^www\./, "");
+
+/**
+ * Allowed domains for this site key: the main site, landing-page domains and subdomains, booking and shop
+ * domains. Subdomains of a listed domain are included. The tag ignores everything else (it goes to the
+ * "Unverified domain" queue instead).
+ */
+export async function saveAllowedDomains(siteId: string, _prev: FormState, form: FormData): Promise<FormState> {
+  const list = String(form.get("domains") ?? "").split(/[\s,]+/).map(cleanDomain).filter(Boolean);
+  const bad = list.find((d) => !DOMAIN.test(d));
+  if (bad) return { ok: false, message: `“${bad}” doesn't look like a domain.` };
+  const db = await supabaseServer();
+  const { data: site } = await db.from("sites").select("domain").eq("id", siteId).maybeSingle();
+  if (!site) return { ok: false, message: "Couldn't find this site." };
+  const main = cleanDomain(site.domain as string);
+  const next = [...new Set([main, `www.${main}`, ...list])].slice(0, 30);
+  const { error } = await db.from("sites").update({ allowed_origins: next }).eq("id", siteId);
+  if (error) return { ok: false, message: "Couldn't save. You may not have edit access." };
+  revalidatePath(`/${siteId}/settings`);
+  return { ok: true, message: "Saved. The tag uses the new list within a minute." };
+}
+
+/** Add or ignore a hostname from the "Unverified domain" queue. The database checks edit rights. */
+export async function decideDomain(siteId: string, host: string, approve: boolean): Promise<FormState> {
+  const db = await supabaseServer();
+  const { error } = await db.rpc("decide_unverified_domain", { p_site: siteId, p_host: host, p_approve: approve });
+  if (error) return { ok: false, message: error.code === "42501" ? "You don't have edit access to this site." : "Couldn't update it." };
+  revalidatePath(`/${siteId}/settings`);
+  return { ok: true, message: approve ? `Added ${host}. Visits from it count from now on.` : `Ignored ${host}.` };
+}
+
 /** The business owner takes the workspace back from its agency. The database checks it's the owner. */
 export async function leaveAgency(siteId: string): Promise<{ ok: boolean; message: string }> {
   const db = await supabaseServer();

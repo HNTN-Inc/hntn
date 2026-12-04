@@ -49,7 +49,7 @@ export async function runTrackingCheck(siteId: string): Promise<{ ok: boolean; m
   } else if (home?.ok) {
     await admin.rpc("resolve_alert", { p_site: siteId, p_kind: "tag_removed" });
   }
-  revalidatePath(`/${siteId}/tracking`);
+  revalidatePath(`/${siteId}/site-health`);
   return { ok: true, message: `Checked ${result.pages.length} page${result.pages.length === 1 ? "" : "s"}. Score ${result.score}.` };
 }
 
@@ -58,7 +58,7 @@ export async function sendTestLead(siteId: string): Promise<{ ok: boolean; messa
   const site = await siteDetail(siteId);
   if (!site) return { ok: false, message: "Site not found." };
   const r = await runTestLead(supabaseAdmin(), site, "manual");
-  revalidatePath(`/${siteId}/tracking`);
+  revalidatePath(`/${siteId}/site-health`);
   return r;
 }
 

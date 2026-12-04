@@ -11,3 +11,4 @@ export * from "./industry.ts";
 export * from "./benchmarks.ts";
 export * from "./check.ts";
 export * from "./report.ts";
+export * from "./filters.ts";

@@ -1,4 +1,4 @@
-import { prepareBatch } from "@hntn/sigmere";
+import { prepareBatch, unverifiedHost } from "@hntn/sigmere";
 import { supabaseAdmin } from "@hntn/core/supabase/admin";
 import { logError } from "@hntn/core/log";
 import { CORS, SITE_KEY } from "@/lib/http";
@@ -42,7 +42,11 @@ export async function POST(req: Request) {
       },
       now: Date.now(),
     });
-    if (!result.ok) return done(result.status);
+    if (!result.ok) {
+      // Tag running on a hostname that isn't allowed: count nothing, but queue it so the owner can add it.
+      if (result.reason === "origin") await noteUnverified(site.id, h.get("origin") ?? h.get("referer"));
+      return done(result.status);
+    }
     const { error } = await supabaseAdmin().rpc("ingest", { p: result.batch });
     if (error) throw new Error(`ingest failed: ${error.message}`);
     return done(204);
@@ -52,3 +56,17 @@ export async function POST(req: Request) {
   }
 }
 export { options as OPTIONS } from "@/lib/http";
+
+// One note per site + hostname per instance every 10 minutes is plenty for the queue.
+const noted = new Map<string, number>();
+async function noteUnverified(siteId: string, origin: string | null) {
+  const host = unverifiedHost(origin);
+  if (!host) return;
+  const key = `${siteId}|${host.host}`;
+  const last = noted.get(key);
+  if (last && Date.now() - last < 600_000) return;
+  if (noted.size > 5000) noted.clear();
+  noted.set(key, Date.now());
+  const { error } = await supabaseAdmin().rpc("note_unverified_domain", { p_site: siteId, p_host: host.host, p_path: host.path });
+  if (error) await logError(new Error(`note_unverified_domain: ${error.message}`), { app: "sigmere-tag", route: "/c" });
+}

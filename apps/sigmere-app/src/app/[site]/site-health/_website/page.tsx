@@ -1,9 +1,10 @@
 import { notFound } from "next/navigation";
 import { Card } from "@hntn/sigmere-ui";
-import { parseRange } from "@hntn/sigmere";
+import { rangeLabel } from "@hntn/sigmere";
+import { pageFilters } from "@/lib/filters";
 import { siteDetail } from "@/lib/site-detail";
 import { websiteReport } from "@/lib/report";
-import { Empty, Locked, PageTitle, Table, Td } from "@/components/report";
+import { Empty, Locked, Table, Td } from "@/components/report";
 
 export const dynamic = "force-dynamic";
 
@@ -25,13 +26,13 @@ export default async function WebsitePage({ params, searchParams }: { params: Pr
   const { site: siteId } = await params;
   const site = await siteDetail(siteId);
   if (!site) notFound();
-  const range = parseRange(await searchParams);
-  const w = await websiteReport(siteId, range);
+  const { f, range, pf } = pageFilters(await searchParams);
+  const w = await websiteReport(siteId, range, pf);
   const enough = w.speed.n >= 20;
 
   return (
     <>
-      <PageTitle title="Website" sub={`Last ${range.days} days · what real visitors did on your site`} />
+      <p className="mb-4 text-sm text-sg-ink-2">{rangeLabel(f)} · what real visitors did on your site</p>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Which pages turn visits into leads" source="Sigmere tag · by landing page">

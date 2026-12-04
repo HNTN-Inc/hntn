@@ -46,18 +46,23 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-const span = (siteId: string, from: Date, to: Date) => ({ p_site: siteId, p_from: from.toISOString(), p_to: to.toISOString() });
+/** Filters (p_f) come from the URL via pageFilters(); {} = everything. Every report takes the same shape. */
+export type PF = Record<string, string>;
+const span = (siteId: string, from: Date, to: Date, pf: PF = {}) => ({ p_site: siteId, p_from: from.toISOString(), p_to: to.toISOString(), p_f: pf });
 
-export async function overview(siteId: string, r: DateRange): Promise<{ cur: Overview; prev: Overview | null }> {
+export async function overview(siteId: string, r: DateRange, pf: PF = {}): Promise<{ cur: Overview; prev: Overview | null }> {
   const [cur, prev] = await Promise.all([
-    rpc<Overview>("report_overview", span(siteId, r.from, r.to)),
-    r.compare ? rpc<Overview>("report_overview", span(siteId, r.prevFrom, r.prevTo)) : Promise.resolve(null),
+    rpc<Overview>("report_overview", span(siteId, r.from, r.to, pf)),
+    r.compare ? rpc<Overview>("report_overview", span(siteId, r.prevFrom, r.prevTo, pf)) : Promise.resolve(null),
   ]);
   return { cur, prev };
 }
 
-export const sourcesReport = (siteId: string, r: DateRange) => rpc<SourcesReport>("report_sources", span(siteId, r.from, r.to));
-export const websiteReport = (siteId: string, r: DateRange) => rpc<WebsiteReport>("report_website", span(siteId, r.from, r.to));
+export const sourcesReport = (siteId: string, r: DateRange, pf: PF = {}) => rpc<SourcesReport>("report_sources", span(siteId, r.from, r.to, pf));
+export const websiteReport = (siteId: string, r: DateRange, pf: PF = {}) => rpc<WebsiteReport>("report_website", span(siteId, r.from, r.to, pf));
+
+export interface NavStats { visits: number; consented: number; hosts: number; unverified: number }
+export const navStats = (siteId: string) => rpc<NavStats>("site_nav_stats", { p_site: siteId });
 
 /** The benchmark rows for this place only (own industry + census "all"). */
 export async function benchmarksFor(place: Place): Promise<BenchmarkRow[]> {
@@ -93,11 +98,11 @@ export async function needsYou(siteId: string): Promise<NeedsYouItem[]> {
   const items: NeedsYouItem[] = [
     ...(alerts ?? []).map((a) => ({
       id: a.id as string, kind: "alert" as const, severity: a.severity as string, title: a.title as string, detail: (a.detail as string | null) ?? null,
-      href: a.kind === "form_errors" ? `/${siteId}/website` : a.kind === "tag_silent" ? `/${siteId}/tracking` : `/${siteId}/leads`,
+      href: a.kind === "form_errors" ? `/${siteId}/site-health?tab=website` : a.kind === "tag_silent" ? `/${siteId}/site-health?tab=tracking` : `/${siteId}/customers`,
       action: a.kind === "tag_silent" ? "Check tracking" : "Review",
     })),
     ...(((check as { check_problems?: { id: string; code: string; severity: string; title: string; detail: string | null }[] } | null)?.check_problems) ?? []).map((p) => ({
-      id: p.id, kind: "check" as const, severity: p.severity, title: p.title, detail: p.detail, href: `/${siteId}/tracking`, action: "See how to fix",
+      id: p.id, kind: "check" as const, severity: p.severity, title: p.title, detail: p.detail, href: `/${siteId}/site-health?tab=tracking`, action: "See how to fix",
     })),
   ];
   return items.sort((a, b) => (RANK[a.severity] ?? 9) - (RANK[b.severity] ?? 9));

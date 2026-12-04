@@ -51,7 +51,7 @@ export default async function LeadDetail({ params }: { params: Promise<{ site: s
 
   return (
     <>
-      <Link href={`/${siteId}/leads`} className="inline-flex min-h-11 items-center text-sm text-sg-ink-2 underline-offset-4 hover:underline">← All leads</Link>
+      <Link href={`/${siteId}/customers`} className="inline-flex min-h-11 items-center text-sm text-sg-ink-2 underline-offset-4 hover:underline">← All customers</Link>
       <PageTitle title={`${KINDS[lead.kind as string] ?? "Lead"} · ${when(lead.ts as string)}`} sub={lead.is_spam ? `Spam (${lead.spam_reason ?? "marked"})` : lead.dedupe_of ? "Duplicate of an earlier lead (not counted twice)" : undefined} />
       <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
         <div className="flex flex-col gap-4">

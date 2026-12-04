@@ -18,6 +18,12 @@
   --sg-leak-text: #8A4A0B;
   --sg-leak-tint: #FDF3E7;
   --sg-danger: #B42318;
+  --sg-night-2: #18272A;
+  --sg-night-line: #2A3B3E;
+  --sg-night-muted: #9FB0AD;
+  --sg-night-text: #CFD8D6;
+  --sg-badge: #F2A33A;
+  --sg-line-strong: #9AA5A2;
 
   --sg-font-display: "Space Grotesk", system-ui, sans-serif;
   --sg-font-body: "Inter", system-ui, sans-serif;
