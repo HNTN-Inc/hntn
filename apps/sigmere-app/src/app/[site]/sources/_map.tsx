@@ -23,7 +23,8 @@ const METRICS = [
   { key: "looking", label: "People looking" },
 ] as const;
 type Metric = (typeof METRICS)[number]["key"];
-const SHADES = ["#E3F2EE", "#B9DFD3", "#7FB8A9", "#3F8F7B", "#084C3F"];
+const SHADES = ["#E3F2EE", "#B9DFD3", "#7FB8A9", "#2C7A66", "#084C3F"]; // text on each passes 4.5:1
+const ROW_CAP = 25;
 const METHOD: Record<string, string> = { crm: "the booking tool or CRM record", form: "the postal code on the form", tag: "the tag's approximate visitor location" };
 
 const L = ({ href, className, children, style, scroll, ...rest }: { href: string; className?: string; children: ReactNode; "aria-current"?: "true"; "aria-label"?: string; scroll?: boolean; style?: { background: string; color: string } }) => (
@@ -93,6 +94,7 @@ export async function AreaMapTab({ site, sp }: { site: SiteDetail; sp: SP }) {
     })
     .filter(Boolean) as AreaShape[];
   const located = raw.leads_total - raw.no_location;
+  const showAll = sp.areas === "all";
 
   return (
     <div className="flex flex-col gap-4">
@@ -147,7 +149,7 @@ export async function AreaMapTab({ site, sp }: { site: SiteDetail; sp: SP }) {
           <a href={withFilters(`/api/sites/${site.id}/areas?format=csv`, sp)} download className="inline-flex min-h-11 items-center text-sm font-medium text-sg-signal-deep underline underline-offset-4">Export CSV</a>
         </div>
         <Table head={["Area", "Spend", "Visits", unit === "customers" ? "Customers" : "Leads", "Cost each", "Gap", "Where they drop off", "Action"]} caption="All areas, most money at stake first">
-          {report.areas.map((a) => {
+          {report.areas.filter((a, i) => showAll || i < ROW_CAP || a.code === sel.code).map((a) => {
             const d = data.drops.get(a.code);
             return (
               <tr key={a.code} className={a.code === sel.code ? "bg-sg-paper" : ""}>
@@ -163,6 +165,9 @@ export async function AreaMapTab({ site, sp }: { site: SiteDetail; sp: SP }) {
             );
           })}
         </Table>
+        {!showAll && report.areas.length > ROW_CAP && (
+          <Link href={href({ areas: "all" })} scroll={false} className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-sg-signal-deep underline underline-offset-4">Show all {report.areas.length} areas</Link>
+        )}
         <div className="mt-4 flex flex-col gap-1 text-xs text-sg-muted">
           <p>Spend: Google Ads geographic view by postal code (where the person was). Meta doesn&apos;t report spend by postal code; when campaigns are split by area, that spend is shared out and marked &ldquo;est.&rdquo;</p>
           <p>

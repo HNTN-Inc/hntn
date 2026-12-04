@@ -201,3 +201,19 @@ Source: the v2 plan pack (kickoff, master plan v2.7, refinement spec) and the "v
   - Drive time.
   - US ZIP codes.
   - Pro gating.
+
+## v2 refinements, batch 6: Fix list decisions, Area map shapes, overflow
+
+- **Fix list › recommendation preview** (`/fix-list/rec/:id`):
+  - shows what's at stake, what would change (one row per area) and the period
+  - Approve, Snooze 30 days or Skip; Undo reopens it
+  - Each decision is logged in History.
+  - Approving never edits an ad account. Approved items wait in "Approved, not applied yet" until someone applies them in Google Ads, or until AI changes exist, with one more check.
+- **Area map shapes:** `scripts/load-fsa-boundaries.mjs` loads the Statistics Canada FSA boundary file:
+  1. Download it by hand.
+  2. Convert it with `npx mapshaper … -proj wgs84 -simplify 8%`.
+  3. Run the script with the service key in the shell only.
+
+  The script refuses coordinates that aren't in longitude/latitude.
+- **Overflow:** All areas and Campaigns show 25 rows, then "Show all N". The selected area always stays visible.
+- **Contrast:** every area tile and metric shade passes 4.5:1 (the darkest-but-one shade was darkened).
