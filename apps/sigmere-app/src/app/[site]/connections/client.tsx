@@ -84,3 +84,33 @@ export function OwnerEmailToggle({ siteId, on, ready }: { siteId: string; on: bo
     </div>
   );
 }
+
+export function InboxButton({ siteId }: { siteId: string }) {
+  const { pending, run, Status } = useRun();
+  return (
+    <div>
+      <Button variant="primary" disabled={pending} onClick={() => run(() => A.createInbox(siteId))}>Create my lead inbox address</Button>
+      <Status />
+    </div>
+  );
+}
+
+export function CopyAddress({ address }: { address: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <code className="rounded-control bg-sg-line-soft px-2 py-1 font-mono text-sm">{address}</code>
+      <Button variant="secondary" onClick={() => navigator.clipboard.writeText(address).then(() => setCopied(true))}>{copied ? "Copied" : "Copy"}</Button>
+    </div>
+  );
+}
+
+export function OwnerCountToggle({ siteId, on, ready }: { siteId: string; on: boolean; ready: boolean }) {
+  const { pending, run, Status } = useRun();
+  return (
+    <div>
+      <Button variant={on ? "secondary" : "primary"} disabled={pending || (!on && !ready)} onClick={() => run(() => A.setOwnerCounts(siteId, !on))}>{on ? "Turn off" : "Turn on"}</Button>
+      <Status />
+    </div>
+  );
+}

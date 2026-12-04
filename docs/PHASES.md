@@ -8,11 +8,15 @@ One PR per phase, in order. Each gets a preview, a gap list, and John's OK befor
 | 1 | Tag + ingest | Merged |
 | 2 | Onboarding, auto-detect, benchmarks v1 | Merged |
 | 3 | Overview, Leads, Sources, Website, Tracking, tracking check, alerts | Merged |
-| 4 | Google Ads + money loop, GHL outcomes, owner outcome emails | In review |
-| 5 | Journeys, Map, Leaks, Needs you, Insights, Ask | |
-| 6 | Fixes, A/B tests, AI actions, Autopilot, scorecards | |
-| 7 | Agency, reports, sharing, white-label, public free check, sigmere.com | |
-| 8 | Meta CAPI, GBP, Clarity/GSC, first-party collection, call tracking, Stripe, data-driven attribution | Later |
+| 4 | Google Ads + money loop, GHL outcomes, owner outcome emails | Merged |
+| 5 | **Accuracy core** (docs/DIRECTION.md §1): daily reconciliation against ground truth (GHL leads read-only, lead inbox, owner count, test leads), accuracy scorecard + states, missed-lead log, accuracy-drop alert, every number labelled with its accuracy state, conversion uploads and AI gated on `accurate` | In review |
+| 6 | Integration foundation (DIRECTION.md §2): agency workspaces in the UI, API keys, public API v1, Connect flow, webhooks, white-label per connection; Hinton Ad as customer #1; AGENCY-ONBOARDING.md | |
+| 7 | Journeys, Map, Leaks, Needs you, Insights, Ask | |
+| 8 | Fixes, A/B tests, AI actions, Autopilot, scorecards (all gated on accuracy) | |
+| 9 | Reports, sharing, public free check, sigmere.com launch, other agencies | |
+| 10 | Meta CAPI, GBP, Clarity/GSC, first-party collection, call tracking, Stripe, data-driven attribution | Later |
+
+Order changed on Dec 4, 2026 when docs/DIRECTION.md merged. Phases 3 and 4 had already shipped in the original order, so the direction's accuracy core and integration foundation become Phases 5 and 6, and everything after moves down two.
 
 ## Phase 0 decisions
 - **Sign-in lives on app.sigmere.com.** `sigmere.com/login` and `/signup` redirect there, so the session cookie belongs to the app and the marketing site stays static.
@@ -90,3 +94,16 @@ One PR per phase, in order. Each gets a preview, a gap list, and John's OK befor
   - No per-lead "sent to Google" badge on the lead page.
   - Search-term blocking (Phase 6).
   - SMS asks are for later.
+
+## Phase 5 decisions (accuracy core)
+- **Ground truth, in order of trust:** CRM (GoHighLevel contacts, read-only, website-sourced only: attribution URL on the site, or a form / survey / calendar / chat medium; hand-typed, imported, phone and Facebook lead-form contacts are left out), the lead inbox (form notification emails), the owner's weekly count, and Sigmere's own test leads. Google and Meta counts are comparison only.
+- **Nothing raw is kept.** CRM contacts and inbox emails are reduced to SHA-256 hashes of email/phone plus the `sg_vid` the tag adds to forms. The email body is fetched from Resend, parsed, and dropped.
+- **Matching** (engine `accuracy.ts`, tested): sg_vid → email hash → phone hash within −2 d/+1 d; only with no identity at all, a single unclaimed form lead within 10 min. A CRM contact and an inbox email for the same person within a day count once (CRM kept). A match to a lead Sigmere threw out as spam, or merged into nothing, is still a miss.
+- **Scorecard** (14-day rolling, daily row in `accuracy_days`, refreshed hourly): captured ≥95%, sourced ≥90%, duplicates <1%, spam let through <2% (leads the owner marked spam afterwards), test lead end to end within 7 days, unmeasurable visits (refused tracking) shown as a %. Fewer than 5 ground-truth leads = "—" (not enough to judge), never a pass. With no CRM or inbox, the owner's weekly totals stand in (counting more than they said isn't extra credit).
+- **States:** `accurate` only after every target held 14 days in a row; a miss after that is `degraded` (alert `accuracy_degraded`), which stays until 14 days are held again; everything else is `checking`. The badge never says "Accurate" otherwise.
+- **Gate:** `sigmere.accuracy_gate()` = accurate, or degraded under 48 h. The money loop holds new uploads and restatements while it's closed; retracting junk already sent still happens. AI actions and Autopilot (Phase 8) use the same gate.
+- **Missed-lead log:** each settled (2 h) ground-truth lead not counted gets a likely cause (tag not on the site yet, call not tracked, visit not seen, form not seen, send not captured, marked spam by mistake, merged by mistake) and a status people set (open / explained / fixed) through `set_missed_status` (editors only).
+- **Weekly test lead:** automatic once a week for live sites (same run as the button), recorded in `accuracy_tests`.
+- **Owner emails stay off by default** (weekly count, like the outcome questions): they go to real inboxes.
+- **New settings:** `SIGMERE_INBOX_DOMAIN` (receiving domain added in Resend, e.g. `in.sigmere.com`; its MX value is copied from the Resend dashboard) and `RESEND_WEBHOOK_SECRET` (the `email.received` webhook → `/api/inbound/resend`). Without them the inbox card says it isn't switched on; everything else works.
+- **Job:** pg_cron `sigmere-accuracy` hourly at :25 → `/api/jobs/accuracy` (same Vault bearer secret as the loop).

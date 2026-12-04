@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import { isDemoMode } from "@hntn/core";
 import { industryByKey } from "@hntn/sigmere";
 import { ExamplePill, Logo, StatusDot } from "@hntn/sigmere-ui";
+import Link from "next/link";
+import { badgeText, type Scorecard } from "@hntn/sigmere/accuracy";
+import { supabaseServer } from "@hntn/core/supabase/server";
 import { mySites } from "@/lib/sites";
 import { SideNav } from "@/components/SideNav";
 import { SiteSwitcher, TopControls } from "@/components/TopControls";
@@ -22,6 +25,10 @@ export default async function SiteLayout({ children, params }: { children: React
   const site = sites.find((s) => s.id === siteId);
   if (!site) notFound();
   const tag = tagStatus(site.status, site.last_heartbeat_at);
+  const db = await supabaseServer();
+  const { data: acc } = await db.from("accuracy_days").select("metrics").eq("site_id", site.id).order("day", { ascending: false }).limit(1).maybeSingle();
+  const accuracy = badgeText(site.accuracy_state, (acc?.metrics as Scorecard | undefined) ?? null);
+  const accTone = site.accuracy_state === "accurate" ? "text-sg-signal-deep bg-sg-signal-tint" : site.accuracy_state === "degraded" ? "text-sg-leak-text bg-sg-leak-tint" : "text-sg-ink-2 bg-sg-line-soft";
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
@@ -41,6 +48,7 @@ export default async function SiteLayout({ children, params }: { children: React
               {[site.industry ? (industryByKey(site.industry)?.label ?? site.industry) : "Business type not set", site.city].filter(Boolean).join(" · ")}
             </div>
           </div>
+          <Link href={`/${site.id}/tracking#accuracy`} className={`rounded-full px-3 py-1 text-sm font-medium ${accTone}`} title="How sure Sigmere is that every lead is counted">{accuracy}</Link>
           {isDemoMode() && <ExamplePill />}
           <Suspense><TopControls /></Suspense>
           <form action="/auth/signout" method="post" className="ml-auto">

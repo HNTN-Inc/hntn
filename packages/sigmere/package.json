@@ -13,7 +13,8 @@
     "./places": "./src/places.ts",
     "./google-ads": "./src/google-ads.ts",
     "./loop": "./src/loop.ts",
-    "./outcomes": "./src/outcomes.ts"
+    "./outcomes": "./src/outcomes.ts",
+    "./accuracy": "./src/accuracy.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

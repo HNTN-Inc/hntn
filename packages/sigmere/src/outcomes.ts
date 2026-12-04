@@ -43,6 +43,19 @@ export async function ghlGet<T>(token: string, path: string, q: Record<string, s
   return res.json() as Promise<T>;
 }
 
+export async function ghlPost<T>(token: string, path: string, body: unknown): Promise<T> {
+  const res = await fetch(`${GHL_BASE}${path}`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, version: GHL_VERSION, accept: "application/json", "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const msg = res.status === 401 || res.status === 403 ? "GoHighLevel refused the token. Check it has Contacts read access." : `GoHighLevel request failed (${res.status})`;
+    throw new Error(msg);
+  }
+  return res.json() as Promise<T>;
+}
+
 export type CrmStage = "booked" | "won" | "lost";
 const BOOKED_WORDS = /\b(book|booked|appointment|appt|schedul|consult|estimate|quote sent|visit|showed|attended|in progress|job)/i;
 const LOST_WORDS = /\b(lost|not a fit|no show|cancel|dead|junk|spam|unqualified|disqualified)/i;

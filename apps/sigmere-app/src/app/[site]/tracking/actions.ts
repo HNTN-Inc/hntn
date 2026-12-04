@@ -5,8 +5,7 @@ import { supabaseServer } from "@hntn/core/supabase/server";
 import { runCheck, type CheckStats } from "@hntn/sigmere";
 import { crawlSite } from "@hntn/sigmere/crawl";
 import { siteDetail } from "@/lib/site-detail";
-
-const TAG_BASE = process.env.NEXT_PUBLIC_TAG_URL ?? "https://tag.sigmere.com";
+import { runTestLead } from "@/lib/accuracy/test-lead";
 
 /**
  * Tracking check: read the site (same crawler as onboarding, read-only), join it with what the tag has
@@ -54,48 +53,18 @@ export async function runTrackingCheck(siteId: string): Promise<{ ok: boolean; m
   return { ok: true, message: `Checked ${result.pages.length} page${result.pages.length === 1 ? "" : "s"}. Score ${result.score}.` };
 }
 
-const rid = () => crypto.randomUUID().replace(/-/g, "").slice(0, 22);
-
-/**
- * Test lead: send a marked test form through the real collect endpoint (exactly as a browser would),
- * wait until it lands, then remove the test visit so it never counts. The lead stays as is_test proof.
- * Google Ads and CRM legs of the test arrive when those connect (Phase 4).
- */
+/** Test lead, on demand (the same run happens automatically each week). */
 export async function sendTestLead(siteId: string): Promise<{ ok: boolean; message: string }> {
   const site = await siteDetail(siteId);
   if (!site) return { ok: false, message: "Site not found." };
-  const admin = supabaseAdmin();
-  const v = `sgtest_${rid()}`;
-  const s = `sgtest_${rid()}`;
-  const t0 = Date.now();
-  const url = `https://${site.domain}/`;
-  const body = {
-    k: site.site_key, v, s, n: 1, c: "u", wd: 0, lt: t0 - 9000, tv: "test", a: { q: {}, r: "" },
-    e: [
-      { t: "pageview", ts: t0 - 9000, u: url, p: { title: "Sigmere test lead" } },
-      { t: "form_submit", ts: t0 - 1000, u: url, p: { f: "sigmere-test", fn: ["name"], hp: 0, ms: 7000, test: 1, fields: { name: "Sigmere test lead" } } },
-    ],
-  };
-  const res = await fetch(`${TAG_BASE}/c`, {
-    method: "POST",
-    headers: {
-      "content-type": "text/plain;charset=UTF-8",
-      origin: `https://${site.domain}`,
-      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
-    },
-    body: JSON.stringify(body),
-  }).catch(() => null);
-  if (!res || res.status >= 400) return { ok: false, message: `The collect endpoint refused the test (${res?.status ?? "no answer"}).` };
+  const r = await runTestLead(supabaseAdmin(), site, "manual");
+  revalidatePath(`/${siteId}/tracking`);
+  return r;
+}
 
-  for (let i = 0; i < 12; i++) {
-    const { data } = await admin.from("leads").select("id").eq("site_id", siteId).eq("visitor_id", v).eq("is_test", true).maybeSingle();
-    if (data) {
-      const secs = ((Date.now() - t0) / 1000).toFixed(1);
-      await admin.rpc("retract_test_visit", { p_site: siteId, p_visitor: v });
-      revalidatePath(`/${siteId}/tracking`);
-      return { ok: true, message: `Test lead reached Sigmere in ${secs} s, then its visit was removed so it doesn't count.` };
-    }
-    await new Promise((r) => setTimeout(r, 750));
-  }
-  return { ok: false, message: "The test lead didn't arrive within 10 seconds. The tag endpoint may be down; we'll flag it." };
+/** Missed-lead status (open / explained / fixed). Editors only, enforced in the database. */
+export async function setMissedStatus(id: string, status: string): Promise<{ ok: boolean }> {
+  const db = await supabaseServer();
+  const { error } = await db.rpc("set_missed_status", { p_id: id, p_status: status });
+  return { ok: !error };
 }
