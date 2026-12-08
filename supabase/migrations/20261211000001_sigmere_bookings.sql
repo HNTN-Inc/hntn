@@ -195,3 +195,19 @@ begin
     perform cron.schedule('sigmere-booking-clicks', '*/15 * * * *', 'select sigmere.promote_booking_clicks()');
   end if;
 end $$;
+
+-- ---------------------------------------------------------------------------
+-- 3. Messages from the sigmere.com contact page. Service role only.
+-- ---------------------------------------------------------------------------
+create table if not exists sigmere.contact_messages (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (length(name) between 1 and 120),
+  email text not null check (length(email) between 3 and 200),
+  company text check (length(company) <= 200),
+  topic text not null default 'general' check (topic in ('general', 'agency', 'support', 'privacy')),
+  message text not null check (length(message) between 1 and 4000),
+  emailed boolean not null default false,
+  created_at timestamptz not null default now()
+);
+alter table sigmere.contact_messages enable row level security;
+revoke all on sigmere.contact_messages from anon, authenticated;
