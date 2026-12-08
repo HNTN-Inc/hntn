@@ -5,7 +5,7 @@ const APP = process.env.NEXT_PUBLIC_APP_URL ?? "https://app.sigmere.com";
 
 export const metadata: Metadata = {
   title: { absolute: "Sigmere · Connect the dots from first click to customer" },
-  description: "Sigmere's Journey Map joins your ads, website, calls, bookings, orders and CRM. See where every customer started, every step they took, where others gave up, and what actually worked.",
+  description: "Sigmere's Journey Map joins your ads, website, phone taps, forms, bookings and CRM. See where every customer started, every step they took, where others gave up, and what actually worked.",
 };
 
 /* Example data only, shown with an "Example data" label wherever it appears. */
@@ -18,16 +18,17 @@ function Example() {
 }
 
 const HERO_ROWS = [
-  { title: "Call · 4 min · Sarah M.", pill: "Booked $340", path: "Google Ads “emergency plumber” → Services page → tapped Call" },
-  { title: "Jane booking · new patient", pill: "Showed up", path: "Instagram ad → left · 3 days later Google search → Book online" },
-  { title: "Shopify order #1042", pill: "Paid $86", path: "Meta ad → product page → email reminder → checkout" },
+  { title: "Phone call · Visitor #4821", pill: "Booked $340", path: "Google Ads “emergency plumber” → Services page → tapped Call" },
+  { title: "Online booking · Visitor #2290", pill: "Clicked to book", path: "Instagram ad → left · 3 days later Google search → Book online" },
+  { title: "Quote form · Emma R.", pill: "Paid $1,200", path: "Google Maps → Reviews page → left · 2 days later Google search → sent the form" },
 ];
-const TOOLS = ["Google Ads", "Meta", "GA4", "Shopify", "WooCommerce", "Jane", "Calendly", "HighLevel", "WordPress", "Wix"];
+const TOOLS = ["Google Ads", "Google Analytics", "HighLevel", "Jane", "WordPress", "Wix", "Squarespace", "Shopify sites"];
+const TOOLS_SOON = ["Meta", "WooCommerce orders", "Shopify orders", "Calendly"];
 const PATH = [
   { dot: "#5B2391", when: "Mon 7:42 pm · Started here", body: <><b>Instagram ad</b> → homepage → left after 40 s</> },
   { dot: "#7FC8B4", when: "Wed 12:10 pm", body: <><b>Google search</b> (your name) → Pricing → started the form, quit at “Phone”</> },
-  { dot: "#3FA58A", when: "Thu 9:05 am", body: <><b>Google Ads</b> “physio near me” → Book online → <b>Jane booking</b></> },
-  { dot: "#0B6B58", when: "Next Tue · Closed here", body: <><b>Showed up and paid $120</b> (from Jane)</> },
+  { dot: "#3FA58A", when: "Thu 9:05 am", body: <><b>Google Ads</b> “physio near me” → Book online → <b>booked</b></> },
+  { dot: "#0B6B58", when: "Next Tue · Closed here", body: <><b>Showed up and paid $120</b> (marked in one tap)</> },
 ];
 const FUNNEL = [
   { label: "Landed from ads", n: "1,000", w: "100%", c: "#0B6B58" },
@@ -38,17 +39,17 @@ const FUNNEL = [
 ];
 const WHO = [
   { h: "Service businesses", p: "Calls, quote forms and booked jobs. Which ads and areas bring work, and which only bring tire-kickers.", m: "Cost per booked job · calls counted · postal-area map" },
-  { h: "Clinics", p: "Online bookings from Jane and similar tools, matched to the ad that brought them. Who showed up, who came back.", m: "Cost per new patient · no-shows · return visits" },
-  { h: "Online stores", p: "Orders from Shopify or WooCommerce, with the full path behind each one and the repeat buyers each channel brings.", m: "Real return on ad spend · abandoned checkouts · repeat buyers" },
+  { h: "Clinics", p: "Bookings from Jane and similar tools, counted through Google Analytics and credited to the ad or search that brought them. Plus every visitor who clicked to book.", m: "Cost per booking · booking clicks vs. bookings" },
+  { h: "Online stores", p: "Coming soon: orders from Shopify or WooCommerce, with the full path behind each one and the repeat buyers each channel brings.", m: "Real return on ad spend · abandoned checkouts · repeat buyers" },
 ];
 const COMPARE: [string, string, string][] = [
   ["Visits, pages and devices", "✓ Very detailed", "✓ The essentials"],
   ["Who each customer was, and where they came from", "✗ Personal info isn't allowed", "✓ Every lead, booking and order"],
   ["One person's full path across visits", "~ Group reports only", "✓ Per customer, first click to paid"],
-  ["Phone calls", "~ Clicks on the number, with setup", "✓ Counted automatically"],
-  ["Did they book, show up or pay?", "✗ Stops at the website", "✓ From Jane, Shopify or your CRM"],
+  ["Taps on your phone number", "~ With setup", "✓ Counted automatically"],
+  ["Did they book or pay?", "✗ Stops at the website", "✓ From your CRM, or one tap in an email"],
   ["Spam and bot leads removed", "✗", "✓ Before anything is counted"],
-  ["What Google and Meta over-claim", "✗", "✓ Their number beside the real one"],
+  ["What Google Ads over-claims", "✗", "✓ Its number beside the real one"],
   ["Cost per customer, in dollars", "~ Needs custom setup", "✓ The headline number"],
   ["What to fix, with one click", "✗ Reports only", "✓ Fixes you approve, with undo"],
   ["Checks its own accuracy", "✗", "✓ Daily, against your real leads"],
@@ -56,18 +57,18 @@ const COMPARE: [string, string, string][] = [
   ["Price", "Free", "Free for one site"],
 ];
 const FREE = [
-  ["Journey Map", "Every call, form, booking and order, with the full path behind it: the ad, search or post that started it and every step after."],
+  ["Journey Map", "Every call, form and booking, with the full path behind it: the ad, search or post that started it and every step after."],
   ["Where people leave", "The page, step or form field where journeys end, by source."],
-  ["Spam blocker", "Form and comment spam stopped. Bots never counted as leads."],
+  ["Spam blocker", "Form spam and bots never counted as leads."],
   ["Tracking check", "A score out of 100, every week. Broken and doubled pixels in plain words."],
-  ["Lead lights on every page", "Green, orange or red: call button, tappable phone, working form, speed."],
-  ["Alerts and a weekly email", "Tracking stopped, a form broke, the site went down. Plus one thing to fix each week."],
+  ["Website health", "Page errors, frustrated clicks, slow phone loads and forms people start but don't send."],
+  ["Alerts", "When tracking stops or your leads suddenly drop, you see it first thing."],
 ];
 const LEAKS = [
   ["9 postal areas with spend and no customers", "$487"],
   ["Booking abandoned at the insurance step", "~$1,240 est."],
-  ["Bot clicks on Google Ads", "$212"],
-  ["Checkouts abandoned on phones", "~$860 est."],
+  ["Searches that never became customers", "$212"],
+  ["Forms abandoned on phones", "~$860 est."],
 ];
 const AREAS: { code: string; v: string; cls: string }[] = [
   { code: "L6H", v: "7 customers", cls: "bg-sg-signal text-white" },
@@ -80,15 +81,15 @@ const AREAS: { code: string; v: string; cls: string }[] = [
   { code: "L5B", v: "2", cls: "bg-[#7FC8B4] text-sg-ink" },
   { code: "L7L", v: "demand, no ads", cls: "border border-dashed border-sg-signal bg-sg-signal-tint text-sg-ink" },
 ];
-const PRO = [
-  "Cost per customer by campaign and keyword", "Real return on ad spend, repeat buyers included", "Customers and revenue sent back to Google and Meta",
-  "Click fraud and bot clicks caught", "Each customer's path added to your CRM", "Retargeting lists: “looked, didn't buy”",
-  "AI that asks before it changes anything", "Daily accuracy check against your real sales",
+const PRO: [string, boolean?][] = [
+  ["Cost per customer by campaign and keyword"], ["Booked jobs sent back to Google Ads"], ["Postal-area map: cut, reduce or boost, applied with your OK"],
+  ["Daily accuracy check against your real leads"], ["Changes that ask first, with undo"],
+  ["Click fraud and bot clicks caught", true], ["Results back to Meta", true], ["Retargeting lists: “looked, didn't buy”", true],
 ];
 const PLANS = [
-  { id: "free", name: "Free", price: "$0", per: "1 site, forever", items: ["Journey Map for every customer", "Where people leave", "Spam blocker", "Tracking check, weekly", "Lead lights on every page", "Alerts and weekly email", "30 days of history"], cta: "Get Sigmere free", href: `${APP}/signup` },
-  { id: "pro", name: "Pro", price: "[PRICE]", per: "per site, per month", items: ["Everything in Free", "Cost per customer and real ROAS", "Leaks in dollars", "Postal-area map", "Click fraud protection", "Results back to Google and Meta", "All fixes and AI", "13 months of history"], cta: "Try Pro free for 14 days", href: `${APP}/signup?plan=pro`, featured: true },
-  { id: "agencies", name: "Agency", price: "[PRICE]", per: "per client site, per month", items: ["Everything in Pro", "All clients in one login", "Your name, logo and tag domain", "Client links and reports", "Check prospects' sites", "API and webhooks"], cta: "Talk to us", href: `${APP}/signup?plan=agency` },
+  { id: "free", name: "Free", price: "$0", per: "1 site, forever", items: ["Journey Map for every customer", "Where people leave", "Spam blocker", "Tracking check, weekly", "Website health", "Alerts", "30 days of history"], cta: "Get Sigmere free", href: `${APP}/signup` },
+  { id: "pro", name: "Pro", price: "[PRICE]", per: "per site, per month", items: ["Everything in Free", "Cost per customer", "Leaks in dollars", "Postal-area map", "Results back to Google Ads", "Fixes you approve, with undo", "13 months of history"], cta: "Start free, upgrade later", href: `${APP}/signup?plan=pro`, featured: true },
+  { id: "agencies", name: "Agency", price: "[PRICE]", per: "per client site, per month", items: ["Everything in Pro", "All clients in one login", "Your name, logo and tag domain", "Client links and reports", "Check prospects' sites", "API and webhooks"], cta: "Talk to us", href: "/contact?topic=agency" },
 ];
 
 export default function Home() {
@@ -118,7 +119,7 @@ export default function Home() {
           <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-[22px]">
             <span className="self-start rounded-full bg-sg-signal-tint px-3.5 py-1.5 text-sm font-semibold text-sg-signal-deep">Free Journey Map · one tag · about 2 minutes</span>
             <h1 className="m-0 font-display text-[40px] font-semibold leading-[1.04] tracking-[-0.02em] sm:text-[58px]">Connect the dots from first click to customer.</h1>
-            <p className="m-0 max-w-[540px] text-[19px] text-sg-ink-2">Sigmere&apos;s Journey Map joins your ads, website, calls, bookings, orders and CRM. See where every customer started, every step they took, where others gave up, and what actually worked.</p>
+            <p className="m-0 max-w-[540px] text-[19px] text-sg-ink-2">Sigmere&apos;s Journey Map joins your ads, website, phone taps, forms, bookings and CRM. See where every customer started, every step they took, where others gave up, and what actually worked.</p>
             <form id="start" action={`${APP}/signup`} method="get" className="flex max-w-[560px] flex-col gap-2">
               <label htmlFor="site" className="text-sm font-semibold text-sg-ink-2">Your website</label>
               <div className="flex flex-wrap gap-2">
@@ -157,8 +158,9 @@ export default function Home() {
         {/* CONNECTS */}
         <section aria-label="Connections" className="border-y border-sg-line bg-sg-surface">
           <div className={`${WRAP} flex flex-wrap items-center justify-center gap-x-7 gap-y-3 py-7 font-semibold text-sg-ink-2`}>
-            <span className="font-medium text-sg-muted">Connects the tools you already use:</span>
+            <span className="font-medium text-sg-muted">Works with:</span>
             {TOOLS.map((t) => <span key={t}>{t}</span>)}
+            <span className="font-medium text-sg-muted">Coming soon: {TOOLS_SOON.join(", ")}</span>
           </div>
         </section>
 
@@ -293,7 +295,7 @@ export default function Home() {
               </div>
             </div>
             <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] gap-x-6 gap-y-3 p-0 text-base text-sg-signal-tint">
-              {PRO.map((p) => <li key={p}>✓ {p}</li>)}
+              {PRO.map(([p, soon]) => <li key={p}>{soon ? "·" : "✓"} {p}{soon && <span className="ml-2 rounded-full bg-sg-line-soft px-2 py-0.5 text-xs font-semibold text-sg-ink-2">Coming soon</span>}</li>)}
             </ul>
           </div>
         </section>
@@ -320,7 +322,7 @@ export default function Home() {
         <section aria-labelledby="trust-h" className="border-y border-sg-line bg-sg-surface">
           <div className={`${WRAP} flex flex-wrap items-center gap-x-14 gap-y-6 py-14`}>
             <h2 id="trust-h" className="m-0 flex-[1_1_340px] font-display text-[28px] font-semibold leading-[1.2] tracking-[-0.02em]">Numbers you can trust, checked every day</h2>
-            <p className="m-0 flex-[1_1_480px] text-sg-ink-2">Sigmere compares its count with your real leads, bookings and orders each day. Every number shows its source. When we can&apos;t know something, we show “—” instead of a guess.</p>
+            <p className="m-0 flex-[1_1_480px] text-sg-ink-2">Sigmere compares its count with your real leads each day. Every number shows its source. When we can&apos;t know something, we show “—” instead of a guess.</p>
           </div>
         </section>
 
@@ -342,6 +344,9 @@ export default function Home() {
             <span className="ml-2">From first click to customer.</span>
           </div>
           <div className="flex flex-wrap items-center gap-6">
+            <a href="/privacy" className="inline-flex min-h-11 items-center text-[#C9D1CF] hover:text-white">Privacy</a>
+            <a href="/terms" className="inline-flex min-h-11 items-center text-[#C9D1CF] hover:text-white">Terms</a>
+            <a href="/contact" className="inline-flex min-h-11 items-center text-[#C9D1CF] hover:text-white">Contact</a>
             <a href={`${APP}/login`} className="inline-flex min-h-11 items-center text-[#C9D1CF] hover:text-white">Sign in</a>
             <span>© 2026 HNTN Inc. · by HNTN</span>
           </div>

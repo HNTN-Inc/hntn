@@ -95,3 +95,16 @@ test("which step a visit leaked at", () => {
   assert.equal(leakOf(v[1]!), "done");
   assert.equal(leakOf(v[2]!), null);
 });
+
+test("soft booking leads: a booking click is never shown as booked", () => {
+  const v = buildVisits(sessions, events);
+  const chips = journeyChips(v, { kind: "lead", lead: "booking", status: "new", soft: true });
+  assert.equal(chips[chips.length - 1]!.t, "clicked book");
+  assert.ok(!chips.some((c) => c.t === "booked"));
+  const s = storySentence(v, { kind: "lead", lead: "booking", status: "new", soft: true });
+  assert.match(s, /clicked to book/);
+  assert.doesNotMatch(s, /and booked\./);
+  // once an outcome says they booked, it shows
+  const confirmed = journeyChips(v, { kind: "lead", lead: "booking", status: "booked", soft: true });
+  assert.ok(confirmed.some((c) => c.t === "booked"));
+});

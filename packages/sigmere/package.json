@@ -12,6 +12,7 @@
     "./crawl": "./src/crawl.ts",
     "./places": "./src/places.ts",
     "./google-ads": "./src/google-ads.ts",
+    "./ga4": "./src/ga4.ts",
     "./loop": "./src/loop.ts",
     "./outcomes": "./src/outcomes.ts",
     "./accuracy": "./src/accuracy.ts",

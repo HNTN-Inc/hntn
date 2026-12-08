@@ -158,7 +158,7 @@ export type ChipTone = "page" | "left" | "ok";
 export interface Chip { t: string; tone: ChipTone }
 
 export type Ending =
-  | { kind: "lead"; lead: "call" | "form" | "booking" | "chat" | "other"; status: string; offline?: string | null }
+  | { kind: "lead"; lead: "call" | "form" | "booking" | "chat" | "other"; status: string; offline?: string | null; /** a booking click counted as a lead; the booking itself wasn't seen */ soft?: boolean }
   | { kind: "dropped" };
 
 const LEAD_CHIP: Record<string, string> = { call: "call", form: "form", booking: "booked", chat: "chat", other: "customer" };
@@ -181,10 +181,10 @@ export function journeyChips(visits: Visit[], end: Ending, max = 7): Chip[] {
   const outcome: Chip[] = [];
   if (end.kind === "lead") {
     if (end.offline) outcome.push({ t: "offline", tone: "page" });
-    outcome.push({ t: LEAD_CHIP[end.lead] ?? "customer", tone: "ok" });
+    outcome.push(end.soft ? { t: "clicked book", tone: "page" } : { t: LEAD_CHIP[end.lead] ?? "customer", tone: "ok" });
     if (end.status === "won") outcome.push({ t: "paid", tone: "ok" });
     else if (end.status === "showed") outcome.push({ t: "showed", tone: "ok" });
-    else if (end.status === "booked" && end.lead !== "booking") outcome.push({ t: "booked", tone: "ok" });
+    else if (end.status === "booked" && (end.lead !== "booking" || end.soft)) outcome.push({ t: "booked", tone: "ok" });
   }
   const all = [...groups.flat(), ...outcome];
   if (all.length <= max || groups.length < 3) return all;
@@ -278,7 +278,7 @@ export function storySentence(visits: Visit[], end: Ending, opts: { tz?: string;
     const last = i === visits.length - 1;
     let did: string;
     if (v.formQuit !== null && !(last && end.kind === "lead" && v.acted === "form")) did = v.formQuit ? `quit the form at ${v.formQuit}` : "started the form and didn't send it";
-    else if (last && end.kind === "lead") did = end.lead === "booking" ? "booked" : end.lead === "call" ? "called" : end.lead === "form" ? "sent the form" : "reached out";
+    else if (last && end.kind === "lead") did = end.lead === "booking" ? (end.soft ? "clicked to book (the booking itself isn't confirmed)" : "booked") : end.lead === "call" ? "called" : end.lead === "form" ? "sent the form" : "reached out";
     else if (v.acted) did = v.acted === "call" ? "tapped to call" : v.acted === "form" ? "sent a form" : v.acted === "booking" ? "booked" : `tapped to ${v.acted}`;
     else if (v.bookingClicked) did = "clicked to book but didn't finish";
     else did = `left after ${durationLabel(v.engagedMs)}`;

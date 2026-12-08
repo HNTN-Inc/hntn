@@ -114,3 +114,80 @@ export function OwnerCountToggle({ siteId, on, ready }: { siteId: string; on: bo
     </div>
   );
 }
+
+export function Ga4PropertyPicker({ siteId, properties }: { siteId: string; properties: { id: string; name: string; account: string }[] }) {
+  const { pending, run, Status } = useRun();
+  return (
+    <div>
+      <ul className="flex flex-col divide-y divide-sg-line-soft">
+        {properties.map((p) => (
+          <li key={p.id} className="flex flex-wrap items-center gap-3 py-2">
+            <span className="font-medium">{p.name || "Unnamed property"}</span>
+            <span className="text-xs text-sg-muted">{p.account} · {p.id}</span>
+            <Button className="ml-auto" variant="secondary" disabled={pending} onClick={() => run(() => A.pickGa4Property(siteId, p.id))}>Use this property</Button>
+          </li>
+        ))}
+      </ul>
+      <Status />
+    </div>
+  );
+}
+
+export function Ga4EventPicker({ siteId, events, suggested, current }: { siteId: string; events: { name: string; count: number }[]; suggested: string[]; current?: string }) {
+  const { pending, run, Status } = useRun();
+  const [custom, setCustom] = useState("");
+  const top = suggested.length ? events.filter((e) => suggested.includes(e.name)).sort((a, b) => suggested.indexOf(a.name) - suggested.indexOf(b.name)) : [];
+  const rest = events.filter((e) => !suggested.includes(e.name));
+  const Row = ({ e, hint }: { e: { name: string; count: number }; hint?: boolean }) => (
+    <li className="flex flex-wrap items-center gap-3 py-2">
+      <span className="font-mono text-sm">{e.name}</span>
+      <span className="text-xs text-sg-muted">{e.count.toLocaleString("en-CA")} in 90 days{hint ? " · looks like a booking" : ""}{current === e.name ? " · counting now" : ""}</span>
+      <Button className="ml-auto" variant={hint ? "primary" : "secondary"} disabled={pending || current === e.name} onClick={() => run(() => A.setGa4BookingEvent(siteId, e.name))}>Count as booking</Button>
+    </li>
+  );
+  return (
+    <div>
+      {top.length > 0 && <ul className="flex flex-col divide-y divide-sg-line-soft">{top.map((e) => <Row key={e.name} e={e} hint />)}</ul>}
+      {rest.length > 0 && (
+        <details className="mt-2">
+          <summary className="cursor-pointer text-sm text-sg-ink-2">Other events ({rest.length})</summary>
+          <ul className="flex flex-col divide-y divide-sg-line-soft">{rest.slice(0, 40).map((e) => <Row key={e.name} e={e} />)}</ul>
+        </details>
+      )}
+      <div className="mt-3 flex flex-wrap items-end gap-2">
+        <label className="flex flex-col gap-1 text-sm">
+          <span>Or type the event name</span>
+          <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="booking_complete" autoComplete="off" className="min-h-11 rounded-control border border-sg-line bg-sg-surface px-3 font-mono text-sm" />
+        </label>
+        <Button variant="secondary" disabled={pending || !custom.trim()} onClick={() => run(() => A.setGa4BookingEvent(siteId, custom))}>Use it</Button>
+      </div>
+      <Status />
+    </div>
+  );
+}
+
+export function Ga4Buttons({ siteId, canChange }: { siteId: string; canChange: boolean }) {
+  const { pending, run, Status } = useRun();
+  return (
+    <div>
+      <div className="flex flex-wrap gap-2">
+        {canChange && <a href={`?ga4=event`} className="inline-flex min-h-11 items-center rounded-button border border-sg-line px-4 text-sm font-semibold hover:bg-sg-line-soft">Change booking event</a>}
+        <Button variant="secondary" disabled={pending} onClick={() => confirm("Disconnect Google Analytics? Saved access is deleted; bookings already counted stay.") && run(() => A.disconnect(siteId, "google_analytics"))}>Disconnect</Button>
+      </div>
+      <Status />
+    </div>
+  );
+}
+
+export function BookingClicksToggle({ siteId, on }: { siteId: string; on: boolean }) {
+  const { pending, run, Status } = useRun();
+  return (
+    <div>
+      <Button variant={on ? "secondary" : "primary"} disabled={pending}
+        onClick={() => (on ? confirm("Stop counting booking clicks as leads? Unconfirmed ones without an outcome are removed from your leads.") : true) && run(() => A.setBookingClicksAsLeads(siteId, !on))}>
+        {pending ? "Working…" : on ? "Turn off" : "Turn on"}
+      </Button>
+      <Status />
+    </div>
+  );
+}
