@@ -26,7 +26,7 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 interface Lead {
   id: string; ts: string; kind: string; status: string; visitor_id: string | null; is_spam: boolean; spam_reason: string | null; dedupe_of: string | null;
-  value_cents: number | null; fields_safe: Record<string, string> | null; fsa: string | null; offline: string | null;
+  value_cents: number | null; fields_safe: Record<string, string> | null; fsa: string | null; offline: string | null; is_soft?: boolean;
 }
 
 export default async function CustomerJourney({ params, searchParams }: { params: Promise<{ site: string; lead: string }>; searchParams: Promise<SP> }) {
@@ -40,7 +40,7 @@ export default async function CustomerJourney({ params, searchParams }: { params
   let lead: Lead | null = null;
   let visitorId: string | null = null;
   if (/^[0-9a-f-]{36}$/.test(raw)) {
-    const { data } = await db.from("leads").select("id, ts, kind, status, visitor_id, is_spam, spam_reason, dedupe_of, value_cents, fields_safe, fsa, offline").eq("id", raw).eq("site_id", siteId).maybeSingle();
+    const { data } = await db.from("leads").select("id, ts, kind, status, visitor_id, is_spam, spam_reason, dedupe_of, value_cents, fields_safe, fsa, offline, is_soft").eq("id", raw).eq("site_id", siteId).maybeSingle();
     if (!data) notFound();
     lead = data as Lead;
     visitorId = lead.visitor_id;
@@ -51,12 +51,12 @@ export default async function CustomerJourney({ params, searchParams }: { params
     const { data: seen } = await db.from("sessions").select("id").eq("site_id", siteId).eq("visitor_id", visitorId).limit(1).maybeSingle();
     if (!seen) notFound();
     const { data: became } = await db.from("leads").select("id").eq("site_id", siteId).eq("visitor_id", visitorId).eq("is_test", false).order("ts", { ascending: false }).limit(1).maybeSingle();
-    if (became) lead = (await db.from("leads").select("id, ts, kind, status, visitor_id, is_spam, spam_reason, dedupe_of, value_cents, fields_safe, fsa, offline").eq("id", became.id).maybeSingle()).data as Lead;
+    if (became) lead = (await db.from("leads").select("id, ts, kind, status, visitor_id, is_spam, spam_reason, dedupe_of, value_cents, fields_safe, fsa, offline, is_soft").eq("id", became.id).maybeSingle()).data as Lead;
   }
 
   const end = lead ? new Date(lead.ts) : new Date();
   const visits = visitorId ? (await visitsFor(siteId, new Map([[visitorId, end]]))).get(visitorId) ?? [] : [];
-  const ending: Ending = lead ? { kind: "lead", lead: lead.kind as "call", status: lead.status, offline: lead.offline } : { kind: "dropped" };
+  const ending: Ending = lead ? { kind: "lead", lead: lead.kind as "call", status: lead.status, offline: lead.offline, soft: lead.is_soft } : { kind: "dropped" };
   const health = isHealthSensitive(site.industry);
   const name = lead ? shortName(lead.fields_safe) : null;
   const who = name ?? (lead?.offline ? "Offline customer" : visitorLabel(visitorId));
@@ -85,7 +85,7 @@ export default async function CustomerJourney({ params, searchParams }: { params
     };
   });
   if (lead) {
-    steps.push({ key: "lead", when: when(lead.ts), gap: undefined, title: lead.offline ? OFFLINE[lead.offline] ?? "Offline" : DONE[lead.kind] ?? "Reached out", flag: "Customer", chips: [{ t: KINDS[lead.kind] ?? "Customer", tone: "ok" }], outcome: true });
+    steps.push({ key: "lead", when: when(lead.ts), gap: undefined, title: lead.offline ? OFFLINE[lead.offline] ?? "Offline" : lead.is_soft ? "Clicked to book (booking not confirmed)" : DONE[lead.kind] ?? "Reached out", flag: "Customer", chips: [{ t: lead.is_soft ? "Booking click" : KINDS[lead.kind] ?? "Customer", tone: lead.is_soft ? "page" : "ok" }], outcome: true });
     if (lead.status === "won") steps.push({ key: "paid", when: "", title: lead.value_cents != null ? `Paid ${money(lead.value_cents)}` : "Paid", chips: [{ t: "Paid", tone: "ok" }], outcome: true });
     else if (lead.status === "showed") steps.push({ key: "showed", when: "", title: "Showed up", chips: [{ t: "Showed", tone: "ok" }], outcome: true });
   }
@@ -113,7 +113,7 @@ export default async function CustomerJourney({ params, searchParams }: { params
           <h1 className="font-display text-[32px] font-semibold leading-tight sm:text-[40px]">{who}</h1>
           <p className="mt-1 text-sg-ink-2">
             {[
-              lead ? KINDS[lead.kind] ?? "Customer" : `Anonymous visitor who ${STEP[visits.some((x) => x.bookingClicked) ? "booking" : "form"]} and left`,
+              lead ? (lead.is_soft ? "Booking click (not confirmed)" : KINDS[lead.kind] ?? "Customer") : `Anonymous visitor who ${STEP[visits.some((x) => x.bookingClicked) ? "booking" : "form"]} and left`,
               visits.length ? `${visits.length} visit${visits.length === 1 ? "" : "s"} over ${days} day${days === 1 ? "" : "s"}` : null,
               visits[0]?.device ? DEVICE[visits[0].device] ?? visits[0].device : null,
               name && visitorId && !visitorId.startsWith("offline:") ? `${visitorLabel(visitorId)} until they reached out` : null,

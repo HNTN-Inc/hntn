@@ -24,7 +24,7 @@ const PAGE = 100;
 
 type Lead = {
   id: string; ts: string; kind: string; status: string; is_spam: boolean; dedupe_of: string | null; visitor_id: string | null; offline: string | null;
-  fsa: string | null; value_cents: number | null; outcome_source: string; fields_safe: Record<string, unknown> | null;
+  fsa: string | null; value_cents: number | null; outcome_source: string; fields_safe: Record<string, unknown> | null; is_soft?: boolean;
 };
 type Counts = { all: number; paid: number; booked: number; waiting: number; dropped: number };
 
@@ -101,7 +101,7 @@ export default async function CustomersPage({ params, searchParams }: { params: 
   // ------------------------------------------------------------ Customers (leads)
   let q = db
     .from("leads")
-    .select("id, ts, kind, status, is_spam, dedupe_of, visitor_id, offline, fsa, value_cents, outcome_source, fields_safe", { count: "exact" })
+    .select("id, ts, kind, status, is_spam, dedupe_of, visitor_id, offline, fsa, value_cents, outcome_source, fields_safe, is_soft", { count: "exact" })
     .eq("site_id", siteId).eq("is_test", false)
     .gte("ts", range.from.toISOString()).lt("ts", range.to.toISOString())
     .order("ts", { ascending: false });
@@ -170,10 +170,10 @@ export default async function CustomersPage({ params, searchParams }: { params: 
                   <Td first>
                     <Link href={withFilters(`/${siteId}/customers/${l.id}`, sp)} className="font-medium underline-offset-4 hover:underline">{who(l)}</Link>
                     <div className="text-xs text-sg-muted">
-                      {KINDS[l.kind] ?? l.kind} · {when(l.ts)}{l.fsa ? ` · ${l.fsa}` : ""}{l.is_spam ? " · spam" : l.dedupe_of ? " · duplicate" : ""}
+                      {l.is_soft ? "Booking click (not confirmed)" : KINDS[l.kind] ?? l.kind} · {when(l.ts)}{l.fsa ? ` · ${l.fsa}` : ""}{l.is_spam ? " · spam" : l.dedupe_of ? " · duplicate" : ""}
                     </div>
                   </Td>
-                  <Td first><PathChips chips={journeyChips(v, { kind: "lead", lead: l.kind as "call", status: l.status, offline: l.offline })} /></Td>
+                  <Td first><PathChips chips={journeyChips(v, { kind: "lead", lead: l.kind as "call", status: l.status, offline: l.offline, soft: l.is_soft })} /></Td>
                   <Td first>{l.offline ? "Offline" : creditLine(v.map((x) => x.channel))}</Td>
                   <Td first><Pill tone={st.tone}>{st.label}</Pill></Td>
                   <Td>{fmtValue(l)}</Td>

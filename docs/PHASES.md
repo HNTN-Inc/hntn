@@ -234,3 +234,10 @@ What gets applied (`packages/sigmere/src/ads-apply.ts`, tested):
 - At most 50 operations per apply.
 
 Each apply and undo is logged in History (`changes.kind = google_ads_locations`) with the Google resource names.
+
+## Bookings (booking tools like Jane)
+
+- **Booking clicks as leads** (opt-in per site, Connections → Bookings). A click through to an outside booking tool becomes a lead with `is_soft = true` (one per visitor per day), shown as "Booking click (not confirmed)". Made by `sigmere.promote_booking_clicks()` every 15 minutes (pg_cron `sigmere-booking-clicks`); switching on backfills 90 days, switching off removes the ones without an outcome. Soft leads are never sent to Google Ads (`loop_candidates`), and never count in accuracy checks or network benchmarks.
+- **Confirmed bookings from Google Analytics 4** (Connections → Bookings). Read-only Google sign-in (`analytics.readonly`, same OAuth client as Google Ads), pick the property, pick the event that means a finished booking (suggested from the last 90 days of event names). Synced every 3 hours into `ga4_bookings_daily` (counts by day and session source/medium/campaign; nothing personal). Shown on Overview as "Confirmed bookings", with cost per Google Ads booking when Google Ads is connected.
+- Needs, once, in Google Cloud: the **Google Analytics Data API** and **Google Analytics Admin API** enabled on the project that owns `GOOGLE_OAUTH_CLIENT_ID`, the `analytics.readonly` scope on the OAuth consent screen, and `https://app.sigmere.com/api/google-analytics/callback` as an authorized redirect URI.
+- For bookings to be credited to the right source, the booking tool must report to the **same GA4 property** as the website, with cross-domain measurement on (GA4 → Data streams → Configure tag settings → Configure your domains: add the website and the booking domain).

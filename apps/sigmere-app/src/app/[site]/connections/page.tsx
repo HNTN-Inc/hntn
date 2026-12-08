@@ -7,7 +7,9 @@ import { supabaseServer } from "@hntn/core/supabase/server";
 import { siteDetail } from "@/lib/site-detail";
 import { adsFor, listPickableAccounts, type AdsConfig } from "@/lib/loop/google";
 import { Locked, PageTitle } from "@/components/report";
-import { AccountPicker, AdsButtons, CopyAddress, GhlButtons, GhlForm, InboxButton, OwnerCountToggle, OwnerEmailToggle } from "./client";
+import { AccountPicker, AdsButtons, BookingClicksToggle, CopyAddress, Ga4Buttons, Ga4EventPicker, Ga4PropertyPicker, GhlButtons, GhlForm, InboxButton, OwnerCountToggle, OwnerEmailToggle } from "./client";
+import { GA4_AUTO_EVENTS, ga4Env, suggestBookingEvents } from "@hntn/sigmere/ga4";
+import { ga4For, type Ga4Config } from "@/lib/loop/ga4";
 import { INBOX_DOMAIN, inboxAddress } from "@/lib/accuracy/inbox";
 
 export const dynamic = "force-dynamic";
@@ -15,20 +17,44 @@ export const metadata = { title: "Connections" };
 
 const when = (iso: string | null, tz: string) => (iso ? new Date(iso).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz }) : "never");
 
-export default async function ConnectionsPage({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ msg?: string }> }) {
+export default async function ConnectionsPage({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<{ msg?: string; ga4?: string }> }) {
   const { site: siteId } = await params;
-  const { msg } = await searchParams;
+  const { msg, ga4: ga4Step } = await searchParams;
   const site = await siteDetail(siteId);
   if (!site) notFound();
   const db = await supabaseServer();
   const [{ data: canAdmin }, { data: conns }, { data: s }, { data: changes }] = await Promise.all([
     db.rpc("can_admin", { ws: site.workspace_id }),
     db.from("connections").select("id, provider, status, external_account_id, config, last_sync_at, last_error").eq("site_id", siteId),
-    db.from("sites").select("outcome_emails, owner_counts_on, inbox_token, inbox_last_at, inbox_confirm").eq("id", siteId).single(),
-    db.from("changes").select("id, summary, created_at, kind").eq("site_id", siteId).in("kind", ["connection", "google_ads_conversions", "google_ads_setting"]).order("created_at", { ascending: false }).limit(8),
+    db.from("sites").select("outcome_emails, owner_counts_on, inbox_token, inbox_last_at, inbox_confirm, booking_clicks_as_leads").eq("id", siteId).single(),
+    db.from("changes").select("id, summary, created_at, kind").eq("site_id", siteId).in("kind", ["connection", "google_ads_conversions", "google_ads_setting", "setting"]).order("created_at", { ascending: false }).limit(8),
   ]);
   const gads = conns?.find((c) => c.provider === "google_ads");
   const ghl = conns?.find((c) => c.provider === "ghl");
+  const ga4 = conns?.find((c) => c.provider === "google_analytics");
+  const g4 = (ga4?.config ?? {}) as Ga4Config;
+  const ga4Ready = ga4Env().env;
+  let ga4Props: { id: string; name: string; account: string }[] = [];
+  let ga4Events: { name: string; count: number }[] = [];
+  let ga4Err: string | null = null;
+  const showEvents = !!ga4 && (ga4.status === "choose_event" || (ga4.status === "active" && ga4Step === "event"));
+  if (canAdmin && ga4 && (ga4.status === "choose_account" || showEvents)) {
+    try {
+      const ga = await ga4For(supabaseAdmin(), ga4.id as string);
+      if (ga4.status === "choose_account") ga4Props = await ga.listProperties();
+      else ga4Events = (await ga.eventNames(g4.property_id!)).filter((e) => !GA4_AUTO_EVENTS.has(e.name));
+    } catch (e) {
+      ga4Err = (e as Error).message;
+    }
+  }
+  const [{ data: ga4Rows }, { data: clickRows }] = ga4?.status === "active"
+    ? await Promise.all([
+        db.from("ga4_bookings_daily").select("bookings").eq("site_id", siteId).gte("day", new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10)),
+        db.rpc("booking_clicks_by_channel", { p_site: siteId, p_from: new Date(Date.now() - 30 * 86_400_000).toISOString(), p_to: new Date().toISOString() }),
+      ])
+    : [{ data: null }, { data: null }];
+  const booked30 = (ga4Rows as { bookings: number }[] | null)?.reduce((a, r) => a + r.bookings, 0) ?? null;
+  const clicks30 = (clickRows as { clicks: number }[] | null)?.reduce((a, r) => a + Number(r.clicks), 0) ?? null;
   const cfg = (gads?.config ?? {}) as AdsConfig;
   const env = googleAdsEnv();
 
@@ -136,6 +162,45 @@ export default async function ConnectionsPage({ params, searchParams }: { params
           <p className="text-sm text-sg-ink-2">Each Monday, one short email: “Sigmere counted 6 website leads last week. Right?” One tap to say yes, or type your number. Used only to check Sigmere&apos;s count. Skipped when a CRM is connected.</p>
           <p className="mt-2 text-sm">Now: <b>{s?.owner_counts_on ? "on" : "off"}</b></p>
           {canAdmin && <div className="mt-2"><OwnerCountToggle siteId={siteId} on={!!s?.owner_counts_on} ready={!!process.env.RESEND_API_KEY} /></div>}
+        </Card>
+
+        <Card title="Bookings (Jane and other booking tools)" source={ga4?.status === "active" ? `Google Analytics · event “${g4.booking_event}” · last sync ${when(ga4.last_sync_at as string | null, site.timezone)}` : undefined} className="lg:col-span-2">
+          <p className="text-sm text-sg-ink-2">When your booking button sends people to another site (like Jane), Sigmere sees the click but not the finished booking. Two ways to count bookings:</p>
+
+          <h3 className="mt-4 font-semibold">1. Confirmed bookings from Google Analytics</h3>
+          <p className="mt-1 text-sm text-sg-ink-2">If your booking tool reports bookings to Google Analytics (Jane does: Settings → Integrations → Google Analytics), Sigmere reads the count each day, by where the visit came from. Read-only. Counts only, never who booked.</p>
+          {!ga4 ? (
+            ga4Ready ? (canAdmin && <a href={`/api/google-analytics/connect?site=${siteId}`} className="mt-3 inline-flex min-h-11 items-center rounded-button bg-sg-signal px-4 font-semibold text-white hover:bg-sg-signal-deep">Connect Google Analytics</a>)
+              : <p className="mt-3 text-sm text-sg-leak-text">Not available yet: Sigmere is waiting for its Google sign-in keys.</p>
+          ) : ga4.status === "choose_account" ? (
+            <div className="mt-3">
+              <p className="mb-2 text-sm text-sg-ink-2">Signed in. Which Analytics property is {site.domain}?</p>
+              {ga4Err ? <p className="text-sm text-sg-danger">{ga4Err}</p> : ga4Props.length ? <Ga4PropertyPicker siteId={siteId} properties={ga4Props} /> : <p className="text-sm text-sg-ink-2">No Analytics properties found for this Google login.</p>}
+              {canAdmin && <div className="mt-3"><Ga4Buttons siteId={siteId} canChange={false} /></div>}
+            </div>
+          ) : showEvents ? (
+            <div className="mt-3">
+              <p className="mb-2 text-sm text-sg-ink-2">Property <b>{g4.property_name || g4.property_id}</b>. Which event means a booking was <b>finished</b>? Pick the one your booking tool sends on its thank-you step, not a button click.</p>
+              {ga4Err ? <p className="text-sm text-sg-danger">{ga4Err}</p> : <Ga4EventPicker siteId={siteId} events={ga4Events} suggested={suggestBookingEvents(ga4Events)} current={g4.booking_event} />}
+              {canAdmin && <div className="mt-3"><Ga4Buttons siteId={siteId} canChange={false} /></div>}
+            </div>
+          ) : (
+            <div className="mt-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusDot tone={ga4.last_error ? "bad" : "ok"} label={ga4.last_error ? "Problem" : "Connected"} />
+                <span className="font-medium">{g4.property_name || g4.property_id}</span>
+              </div>
+              {ga4.last_error && <p className="mt-2 text-sm text-sg-danger">{ga4.last_error as string}</p>}
+              <p className="mt-2 text-sm">Last 30 days: <b>{booked30 ?? "—"}</b> confirmed bookings{clicks30 != null && <> from <b>{clicks30}</b> booking clicks Sigmere saw</>}.</p>
+              {booked30 === 0 && <p className="mt-1 text-sm text-sg-leak-text">No bookings counted yet. Check the booking tool is sending this event to Google Analytics.</p>}
+              {canAdmin && <div className="mt-3"><Ga4Buttons siteId={siteId} canChange /></div>}
+            </div>
+          )}
+
+          <h3 className="mt-5 font-semibold">2. Count booking clicks as leads</h3>
+          <p className="mt-1 text-sm text-sg-ink-2">Each visitor who clicks through to your booking tool becomes a lead marked <i>not confirmed</i> (one per visitor per day), so you can see their journey and where they came from. Some won&apos;t finish booking. These are never sent to Google Ads and never used in accuracy checks.</p>
+          <p className="mt-2 text-sm">Now: <b>{s?.booking_clicks_as_leads ? "on" : "off"}</b></p>
+          {canAdmin && <div className="mt-2"><BookingClicksToggle siteId={siteId} on={!!s?.booking_clicks_as_leads} /></div>}
         </Card>
 
         <Locked title="Meta, Business Profile, Search Console, Clarity" unlock="Later phases. Meta results-back uses the same rules as Google." />

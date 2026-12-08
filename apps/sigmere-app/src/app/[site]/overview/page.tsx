@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Card, fmtMoney, MiniFlow, PathChips, StatusDot } from "@hntn/sigmere-ui";
 import {
   benchmarkSource, busiestTimes, change, channelLabel, clientValue, costPer, DAY_NAMES, formatBenchmark, funnel, hourLabel,
-  industryByKey, journeyChips, pickBenchmark, rangeLabel, unsupported, unsupportedNote, withFilters, type ValueEstimateRow,
+  hasSegment, industryByKey, journeyChips, pickBenchmark, rangeLabel, unsupported, unsupportedNote, withFilters, type ValueEstimateRow,
 } from "@hntn/sigmere";
 import { supabaseServer } from "@hntn/core/supabase/server";
 import { siteDetail } from "@/lib/site-detail";
@@ -14,6 +14,7 @@ import { DetailSwitch } from "@/components/TopControls";
 import { pageFilters } from "@/lib/filters";
 import { journeyData } from "@/lib/journey";
 import { shortName, visitorLabel, visitsFor } from "@/lib/customers";
+import { confirmedBookings } from "@/lib/bookings";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +31,7 @@ export default async function OverviewPage({ params, searchParams }: { params: P
   const industryLabel = site.industry ? industryByKey(site.industry)?.label ?? site.industry : null;
 
   const db = await supabaseServer();
-  const [{ cur, prev }, bench, needs, checks, web, { data: est }, { data: done }, jm, { data: latestRaw }] = await Promise.all([
+  const [{ cur, prev }, bench, needs, checks, web, { data: est }, { data: done }, jm, { data: latestRaw }, booked] = await Promise.all([
     overview(siteId, range, pf),
     benchmarksFor(place),
     needsYou(siteId),
@@ -41,6 +42,7 @@ export default async function OverviewPage({ params, searchParams }: { params: P
     journeyData(site, range, pf, "visited").catch((e) => { console.error("overview journey", e); return null; }),
     db.from("leads").select("id, ts, kind, status, visitor_id, offline, value_cents, fields_safe").eq("site_id", siteId).eq("is_test", false).eq("is_spam", false).is("dedupe_of", null)
       .gte("ts", range.from.toISOString()).lt("ts", range.to.toISOString()).order("ts", { ascending: false }).limit(5),
+    confirmedBookings(siteId, range, site.timezone).catch((e) => { console.error("overview bookings", e); return null; }),
   ]);
   type LatestRow = { id: string; ts: string; kind: string; status: string; visitor_id: string | null; offline: string | null; value_cents: number | null; fields_safe: Record<string, unknown> | null };
   const latest = (latestRaw ?? []) as LatestRow[];
@@ -191,6 +193,31 @@ export default async function OverviewPage({ params, searchParams }: { params: P
     </Card>
   );
 
+  const bookedCard = booked && (
+    <Card title="Confirmed bookings" source={`Google Analytics · “${booked.event}”${booked.lastSync ? ` · synced ${new Date(booked.lastSync).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: site.timezone })}` : ""}`}>
+      {hasSegment(f) ? (
+        <p className="text-sm text-sg-ink-2">— Google Analytics bookings can&apos;t be split by these filters. Clear the filters to see them.</p>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
+            <div><span className="font-display text-[32px] font-semibold">{booked.total.toLocaleString("en-CA")}</span> <span className="text-sm text-sg-muted">booked</span></div>
+            <div className="text-sm text-sg-ink-2">from {booked.clicks.toLocaleString("en-CA")} booking clicks Sigmere saw</div>
+            {booked.googleAdsCostPer != null && <div className="text-sm"><b>{money(booked.googleAdsCostPer)}</b> <span className="text-sg-ink-2">per Google Ads booking ({booked.googleAdsBookings})</span></div>}
+          </div>
+          {range.compare && booked.prevTotal != null && <p className="mt-1 text-xs text-sg-muted">Before: {booked.prevTotal}</p>}
+          {booked.byChannel.length > 0 ? (
+            <Table head={["Source", "Booked", "Booking clicks"]} caption="Confirmed bookings by source">
+              {booked.byChannel.slice(0, 8).map((c) => (
+                <tr key={c.channel}><Td first>{channelLabel(c.channel)}</Td><Td>{c.bookings}</Td><Td className="text-sg-muted">{c.clicks ?? "—"}</Td></tr>
+              ))}
+            </Table>
+          ) : <p className="mt-2 text-sm text-sg-ink-2">No bookings reported in this period.</p>}
+          <p className="mt-2 text-xs text-sg-muted">Counted by your booking tool and reported by Google Analytics; where each came from is Analytics&apos; view. Counts only, never who booked.</p>
+        </>
+      )}
+    </Card>
+  );
+
   if (!detailed) {
     return (
       <>
@@ -220,6 +247,7 @@ export default async function OverviewPage({ params, searchParams }: { params: P
           {steps}
           {sources}
         </div>
+        {bookedCard && <div className="mt-4">{bookedCard}</div>}
         <div className="mt-4">{doneCard}</div>
       </>
     );
@@ -240,6 +268,8 @@ export default async function OverviewPage({ params, searchParams }: { params: P
         <Tile label="Booked" text={outcomesKnown ? cur.booked.toLocaleString("en-CA") : "—"} note={outcomesKnown ? "Marked in Customers" : "Mark customers as Booked in Customers to see this"} delta={outcomesKnown ? d(cur.booked, prev?.booked) : undefined} />
         <Tile label="Cost per booked job" text={heroText} note={heroNote} delta={d(cpb, prev && outcomesKnown ? costPer(prev.spend_cents, prev.booked) : null)} goodWhenUp={false} />
       </div>
+
+      {bookedCard && <div className="mt-4">{bookedCard}</div>}
 
       <Card title="What Sigmere did for you" className="mt-4">
         <dl className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">

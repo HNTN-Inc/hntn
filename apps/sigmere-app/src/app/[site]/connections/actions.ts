@@ -8,6 +8,7 @@ import { adsFor, createSigmereActions, readCustomer, readSigmereActions, setAuto
 import { verifyGhl } from "@/lib/loop/ghl";
 import { runLoopJob } from "@/lib/loop/job";
 import { INBOX_DOMAIN, newInboxToken } from "@/lib/accuracy/inbox";
+import { ga4For, syncGa4, type Ga4Config, type Ga4Connection } from "@/lib/loop/ga4";
 
 type Result = { ok: boolean; message: string };
 
@@ -96,14 +97,14 @@ export async function syncNow(siteId: string): Promise<Result> {
   return errs.length ? { ok: false, message: errs.join(" · ") } : { ok: true, message: "Synced." };
 }
 
-export async function disconnect(siteId: string, provider: "google_ads" | "ghl"): Promise<Result> {
+export async function disconnect(siteId: string, provider: "google_ads" | "ghl" | "google_analytics"): Promise<Result> {
   const g = await guard(siteId);
   if (!g) return denied;
   const { data: c } = await g.admin.from("connections").select("id").eq("site_id", siteId).eq("provider", provider).maybeSingle();
   if (!c) return done(siteId, "Already disconnected.");
   await g.admin.rpc("drop_connection_secret", { p_connection: c.id });
   await g.admin.from("connections").delete().eq("id", c.id);
-  await g.admin.from("changes").insert({ site_id: siteId, actor: "user", approved_by: g.user.id, kind: "connection", summary: `Disconnected ${provider === "ghl" ? "GoHighLevel" : "Google Ads"} and deleted the saved access.`, before: { provider } });
+  await g.admin.from("changes").insert({ site_id: siteId, actor: "user", approved_by: g.user.id, kind: "connection", summary: `Disconnected ${provider === "ghl" ? "GoHighLevel" : provider === "google_analytics" ? "Google Analytics" : "Google Ads"} and deleted the saved access.`, before: { provider } });
   return done(siteId, "Disconnected. Saved access deleted. Data already synced stays.");
 }
 
@@ -151,4 +152,63 @@ export async function setOwnerCounts(siteId: string, on: boolean): Promise<Resul
   if (!g) return denied;
   await g.admin.from("sites").update({ owner_counts_on: on }).eq("id", siteId);
   return done(siteId, on ? "On. You'll get one short email each Monday." : "Off.");
+}
+
+// ---------------------------------------------------------------------------
+// Bookings
+// ---------------------------------------------------------------------------
+
+async function ga4Conn(g: NonNullable<Awaited<ReturnType<typeof guard>>>) {
+  const { data } = await g.admin.from("connections").select("id, site_id, status, config, last_sync_at").eq("site_id", g.site.id).eq("provider", "google_analytics").maybeSingle();
+  return data as Ga4Connection | null;
+}
+
+/** Read-only: which GA4 property belongs to this site. */
+export async function pickGa4Property(siteId: string, propertyId: string): Promise<Result> {
+  const g = await guard(siteId);
+  if (!g) return denied;
+  const c = await ga4Conn(g);
+  if (!c) return { ok: false, message: "Connect Google Analytics first." };
+  try {
+    const ga = await ga4For(g.admin, c.id);
+    const p = (await ga.listProperties()).find((x) => x.id === propertyId);
+    if (!p) return { ok: false, message: "This Google login can't read that property." };
+    const config: Ga4Config = { property_id: p.id, property_name: p.name };
+    await g.admin.from("connections").update({ status: "choose_event", external_account_id: p.id, config, last_error: null, last_sync_at: null }).eq("id", c.id);
+    await g.admin.from("changes").insert({ site_id: siteId, actor: "user", approved_by: g.user.id, kind: "connection", summary: `Linked Google Analytics property ${p.name || p.id} (read-only).`, after: { property_id: p.id } });
+    return done(siteId, "Linked. Now pick which event is a finished booking.");
+  } catch (e) { return fail(e); }
+}
+
+/** Which GA4 event means "a booking was made" (e.g. Jane's booking event). Then the first sync runs. */
+export async function setGa4BookingEvent(siteId: string, eventName: string): Promise<Result> {
+  const g = await guard(siteId);
+  if (!g) return denied;
+  const c = await ga4Conn(g);
+  if (!c?.config.property_id) return { ok: false, message: "Pick the Analytics property first." };
+  const name = eventName.trim();
+  if (!/^[A-Za-z][\w]{0,39}$/.test(name)) return { ok: false, message: "That isn't a valid Analytics event name." };
+  const before = c.config.booking_event ?? null;
+  const config: Ga4Config = { ...c.config, booking_event: name };
+  await g.admin.from("connections").update({ status: "active", config, last_sync_at: null, last_error: null }).eq("id", c.id);
+  await g.admin.from("changes").insert({ site_id: siteId, actor: "user", approved_by: g.user.id, kind: "connection", summary: `Counting the Google Analytics event "${name}" as a confirmed booking.`, before: { booking_event: before }, after: { booking_event: name } });
+  try {
+    const r = await syncGa4(g.admin, { ...c, status: "active", config, last_sync_at: null }, true);
+    revalidatePath(`/${siteId}`, "layout");
+    return { ok: true, message: "bookings" in r ? `Done. ${r.bookings} confirmed bookings in the last 90 days.` : "Saved." };
+  } catch (e) {
+    await g.admin.from("connections").update({ last_error: (e as Error).message.slice(0, 300) }).eq("id", c.id);
+    return fail(e);
+  }
+}
+
+/** Opt-in: count clicks to an outside booking tool as leads (marked "not confirmed"). Logged; reversible. */
+export async function setBookingClicksAsLeads(siteId: string, on: boolean): Promise<Result> {
+  const g = await guard(siteId);
+  if (!g) return denied;
+  const db = await supabaseServer();
+  const { data: n, error } = await db.rpc("set_booking_clicks_as_leads", { p_site: siteId, p_on: on });
+  if (error) return { ok: false, message: "Couldn't change it." };
+  revalidatePath(`/${siteId}`, "layout");
+  return { ok: true, message: on ? `On. ${n ?? 0} booking clicks from the last 90 days are now leads (not confirmed).` : `Off. ${n ?? 0} unconfirmed booking clicks removed from leads.` };
 }

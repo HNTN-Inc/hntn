@@ -3,12 +3,13 @@ import type { SupabaseClient } from "./types";
 import { adsFor, sendResults, syncAds, type AdsConnection } from "./google";
 import { syncGhl, type GhlConnection } from "./ghl";
 import { runOwnerAsks } from "./asks";
+import { syncGa4, type Ga4Connection } from "./ga4";
 
 /** Every 15 min (pg_cron → /api/jobs/loop): sync ad data, pull CRM outcomes, send results back, ask owners. */
 export async function runLoopJob(admin: SupabaseClient, opts: { siteId?: string; deadlineMs?: number } = {}) {
   const deadline = Date.now() + (opts.deadlineMs ?? 50_000);
   const report: Record<string, unknown> = {};
-  let q = admin.from("connections").select("id, workspace_id, site_id, provider, status, external_account_id, config, last_sync_at").in("provider", ["google_ads", "ghl"]).eq("status", "active");
+  let q = admin.from("connections").select("id, workspace_id, site_id, provider, status, external_account_id, config, last_sync_at").in("provider", ["google_ads", "ghl", "google_analytics"]).eq("status", "active");
   if (opts.siteId) q = q.eq("site_id", opts.siteId);
   const { data: conns } = await q;
   // CRM first, so outcomes it brings in go to Google in the same run
@@ -16,7 +17,9 @@ export async function runLoopJob(admin: SupabaseClient, opts: { siteId?: string;
   for (const c of ordered) {
     if (Date.now() > deadline) break;
     try {
-      if (c.provider === "ghl") {
+      if (c.provider === "google_analytics") {
+        report[`google_analytics:${c.site_id}`] = await syncGa4(admin, c as Ga4Connection, !!opts.siteId);
+      } else if (c.provider === "ghl") {
         const { data: token } = await admin.rpc("read_connection_secret", { p_connection: c.id });
         if (!token) throw new Error("GoHighLevel token missing. Reconnect.");
         report[`ghl:${c.site_id}`] = await syncGhl(admin, c as GhlConnection, token as string);
