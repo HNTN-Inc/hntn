@@ -10,7 +10,7 @@ One PR per phase, in order. Each gets a preview, a gap list, and John's OK befor
 | 3 | Overview, Leads, Sources, Website, Tracking, tracking check, alerts | Merged |
 | 4 | Google Ads + money loop, GHL outcomes, owner outcome emails | Merged |
 | 5 | **Accuracy core** (docs/DIRECTION.md §1): daily reconciliation against ground truth (GHL leads read-only, lead inbox, owner count, test leads), accuracy scorecard + states, missed-lead log, accuracy-drop alert, every number labelled with its accuracy state, conversion uploads and AI gated on `accurate` | Merged |
-| 6 | Integration foundation (DIRECTION.md §2): agency workspaces in the UI, API keys, public API v1, Connect flow, webhooks, white-label per connection; Hinton Ad as customer #1; AGENCY-ONBOARDING.md | In review |
+| 6 | Integration foundation (DIRECTION.md §2): agency workspaces in the UI, API keys, public API v1, Connect flow, webhooks, white-label per connection; Hinton Ad as customer #1; AGENCY-ONBOARDING.md | Merged (PR #10, Dec 4) |
 | 7 | Journeys, Map, Leaks, Needs you, Insights, Ask | |
 | 8 | Fixes, A/B tests, AI actions, Autopilot, scorecards (all gated on accuracy) | |
 | 9 | Reports, sharing, public free check, sigmere.com launch, other agencies | |
