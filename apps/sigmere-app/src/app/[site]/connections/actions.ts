@@ -9,6 +9,8 @@ import { verifyGhl } from "@/lib/loop/ghl";
 import { runLoopJob } from "@/lib/loop/job";
 import { INBOX_DOMAIN, newInboxToken } from "@/lib/accuracy/inbox";
 import { ga4For, syncGa4, type Ga4Config, type Ga4Connection } from "@/lib/loop/ga4";
+import { metaClient, syncMeta, type MetaConfig, type MetaConnection } from "@/lib/loop/meta";
+import { metaAccountId } from "@hntn/sigmere/meta-ads";
 
 type Result = { ok: boolean; message: string };
 
@@ -97,14 +99,14 @@ export async function syncNow(siteId: string): Promise<Result> {
   return errs.length ? { ok: false, message: errs.join(" · ") } : { ok: true, message: "Synced." };
 }
 
-export async function disconnect(siteId: string, provider: "google_ads" | "ghl" | "google_analytics"): Promise<Result> {
+export async function disconnect(siteId: string, provider: "google_ads" | "ghl" | "google_analytics" | "meta"): Promise<Result> {
   const g = await guard(siteId);
   if (!g) return denied;
   const { data: c } = await g.admin.from("connections").select("id").eq("site_id", siteId).eq("provider", provider).maybeSingle();
   if (!c) return done(siteId, "Already disconnected.");
   await g.admin.rpc("drop_connection_secret", { p_connection: c.id });
   await g.admin.from("connections").delete().eq("id", c.id);
-  await g.admin.from("changes").insert({ site_id: siteId, actor: "user", approved_by: g.user.id, kind: "connection", summary: `Disconnected ${provider === "ghl" ? "GoHighLevel" : provider === "google_analytics" ? "Google Analytics" : "Google Ads"} and deleted the saved access.`, before: { provider } });
+  await g.admin.from("changes").insert({ site_id: siteId, actor: "user", approved_by: g.user.id, kind: "connection", summary: `Disconnected ${provider === "ghl" ? "GoHighLevel" : provider === "google_analytics" ? "Google Analytics" : provider === "meta" ? "Meta ads" : "Google Ads"} and deleted the saved access.`, before: { provider } });
   return done(siteId, "Disconnected. Saved access deleted. Data already synced stays.");
 }
 
@@ -211,4 +213,31 @@ export async function setBookingClicksAsLeads(siteId: string, on: boolean): Prom
   if (error) return { ok: false, message: "Couldn't change it." };
   revalidatePath(`/${siteId}`, "layout");
   return { ok: true, message: on ? `On. ${n ?? 0} booking clicks from the last 90 days are now leads (not confirmed).` : `Off. ${n ?? 0} unconfirmed booking clicks removed from leads.` };
+}
+
+/**
+ * Read-only: link the Meta ad account that runs ads for this site. Sigmere reads it with HNTN's system user
+ * token (server setting), so no token is stored per site. Nothing in the ad account changes.
+ */
+export async function pickMetaAccount(siteId: string, accountId: string): Promise<Result> {
+  const g = await guard(siteId);
+  if (!g) return denied;
+  try {
+    const meta = metaClient();
+    const id = metaAccountId(accountId);
+    if (!id) return { ok: false, message: "That isn't a Meta ad account id." };
+    const a = await meta.account(id);
+    const config: MetaConfig = { ad_account_id: a.id, name: a.name, currency: a.currency, time_zone: a.time_zone, business: a.business };
+    const { data: row, error } = await g.admin.from("connections").upsert(
+      { workspace_id: g.site.workspace_id, site_id: siteId, provider: "meta", status: "active", external_account_id: a.id, scopes: ["ads_read"], config, connected_by: g.user.id, last_error: null, last_sync_at: null },
+      { onConflict: "site_id,provider" },
+    ).select("id, site_id, status, config, last_sync_at").single();
+    if (error || !row) return { ok: false, message: `Couldn't save the Meta link (${error?.message ?? "unknown"}).` };
+    await g.admin.from("changes").insert({ site_id: siteId, actor: "user", approved_by: g.user.id, kind: "connection", summary: `Linked Meta ad account ${a.name || a.id} for reading spend (read-only).`, after: { ad_account_id: a.id } });
+    try { await syncMeta(g.admin, row as MetaConnection, true); } catch (e) {
+      await g.admin.from("connections").update({ last_error: (e as Error).message.slice(0, 300) }).eq("id", row.id);
+      return done(siteId, `Linked, but the first read failed: ${(e as Error).message}`);
+    }
+    return done(siteId, "Linked. Meta spend for the last 30 days is in.");
+  } catch (e) { return fail(e); }
 }
