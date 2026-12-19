@@ -191,3 +191,34 @@ export function BookingClicksToggle({ siteId, on }: { siteId: string; on: boolea
     </div>
   );
 }
+
+export function MetaAccountPicker({ siteId, accounts }: { siteId: string; accounts: { id: string; name: string; business: string | null; status: string | null }[] }) {
+  const { pending, run, Status } = useRun();
+  return (
+    <div>
+      <ul className="flex flex-col divide-y divide-sg-line-soft">
+        {accounts.map((a) => (
+          <li key={a.id} className="flex flex-wrap items-center gap-3 py-2">
+            <span className="font-medium">{a.name || "Unnamed account"}</span>
+            <span className="font-mono text-xs text-sg-muted">{a.id}{a.business ? ` · ${a.business}` : ""}{a.status && a.status !== "active" ? ` · ${a.status}` : ""}</span>
+            <Button className="ml-auto" variant="secondary" disabled={pending} onClick={() => run(() => A.pickMetaAccount(siteId, a.id))}>Use this account</Button>
+          </li>
+        ))}
+      </ul>
+      <Status />
+    </div>
+  );
+}
+
+export function MetaButtons({ siteId }: { siteId: string }) {
+  const { pending, run, Status } = useRun();
+  return (
+    <div>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" disabled={pending} onClick={() => run(() => A.syncNow(siteId))}>{pending ? "Working…" : "Sync now"}</Button>
+        <Button variant="secondary" disabled={pending} onClick={() => confirm("Unlink this Meta ad account? Spend already read stays.") && run(() => A.disconnect(siteId, "meta"))}>Unlink</Button>
+      </div>
+      <Status />
+    </div>
+  );
+}

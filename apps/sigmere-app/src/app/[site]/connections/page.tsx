@@ -7,10 +7,12 @@ import { supabaseServer } from "@hntn/core/supabase/server";
 import { siteDetail } from "@/lib/site-detail";
 import { adsFor, listPickableAccounts, type AdsConfig } from "@/lib/loop/google";
 import { Locked, PageTitle } from "@/components/report";
-import { AccountPicker, AdsButtons, BookingClicksToggle, CopyAddress, Ga4Buttons, Ga4EventPicker, Ga4PropertyPicker, GhlButtons, GhlForm, InboxButton, OwnerCountToggle, OwnerEmailToggle } from "./client";
+import { AccountPicker, AdsButtons, BookingClicksToggle, CopyAddress, Ga4Buttons, Ga4EventPicker, Ga4PropertyPicker, GhlButtons, GhlForm, InboxButton, MetaAccountPicker, MetaButtons, OwnerCountToggle, OwnerEmailToggle } from "./client";
 import { GA4_AUTO_EVENTS, ga4Env, suggestBookingEvents } from "@hntn/sigmere/ga4";
 import { ga4For, type Ga4Config } from "@/lib/loop/ga4";
 import { INBOX_DOMAIN, inboxAddress } from "@/lib/accuracy/inbox";
+import { META_ACCOUNT_STATUS, metaEnv, type MetaAccount } from "@hntn/sigmere/meta-ads";
+import { metaClient, type MetaConfig } from "@/lib/loop/meta";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Connections" };
@@ -55,6 +57,14 @@ export default async function ConnectionsPage({ params, searchParams }: { params
     : [{ data: null }, { data: null }];
   const booked30 = (ga4Rows as { bookings: number }[] | null)?.reduce((a, r) => a + r.bookings, 0) ?? null;
   const clicks30 = (clickRows as { clicks: number }[] | null)?.reduce((a, r) => a + Number(r.clicks), 0) ?? null;
+  const meta = conns?.find((c) => c.provider === "meta");
+  const mc = (meta?.config ?? {}) as MetaConfig;
+  const metaReady = metaEnv();
+  let metaAccounts: MetaAccount[] = [];
+  let metaErr: string | null = null;
+  if (canAdmin && !meta && metaReady.env) {
+    try { metaAccounts = await metaClient().listAccounts(); } catch (e) { metaErr = (e as Error).message; }
+  }
   const cfg = (gads?.config ?? {}) as AdsConfig;
   const env = googleAdsEnv();
 
@@ -203,7 +213,39 @@ export default async function ConnectionsPage({ params, searchParams }: { params
           {canAdmin && <div className="mt-2"><BookingClicksToggle siteId={siteId} on={!!s?.booking_clicks_as_leads} /></div>}
         </Card>
 
-        <Locked title="Meta, Business Profile, Search Console, Clarity" unlock="Later phases. Meta results-back uses the same rules as Google." />
+        <Card title="Meta (Facebook and Instagram ads)" source={meta ? `Last sync ${when(meta.last_sync_at as string | null, site.timezone)}` : undefined}>
+          {meta ? (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusDot tone={meta.last_error ? "bad" : "ok"} label={meta.last_error ? "Problem" : "Connected"} />
+                <span className="font-medium">{mc.name}</span>
+                <span className="font-mono text-xs text-sg-muted">{mc.ad_account_id}</span>
+              </div>
+              {meta.last_error && <p className="mt-2 text-sm text-sg-danger">{meta.last_error as string}</p>}
+              <p className="mt-2 text-sm text-sg-ink-2">Sigmere reads spend, clicks and Meta&apos;s own lead count per campaign each day, so cost per lead and per booked job include Meta. Read-only: nothing in the ad account changes.</p>
+              <p className="mt-1 text-xs text-sg-muted">Sending booked jobs back to Meta comes later and will ask you first, like Google.</p>
+              {canAdmin && <div className="mt-3"><MetaButtons siteId={siteId} /></div>}
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-sg-ink-2">Unlocks: Facebook and Instagram ad spend next to the leads and booked jobs they bring, per campaign. Read-only.</p>
+              {!metaReady.env ? (
+                <p className="mt-3 text-sm text-sg-leak-text">Not available yet: Sigmere is waiting for its Meta access ({metaReady.missing.join(", ")}).</p>
+              ) : metaErr ? (
+                <p className="mt-3 text-sm text-sg-danger">{metaErr}</p>
+              ) : canAdmin ? (
+                metaAccounts.length ? (
+                  <div className="mt-3">
+                    <p className="mb-2 text-sm text-sg-ink-2">Which Meta ad account runs ads for {site.domain}?</p>
+                    <MetaAccountPicker siteId={siteId} accounts={metaAccounts.map((a) => ({ id: a.id, name: a.name, business: a.business, status: a.status == null ? null : META_ACCOUNT_STATUS[a.status] ?? `status ${a.status}` }))} />
+                  </div>
+                ) : <p className="mt-3 text-sm text-sg-ink-2">Sigmere's Meta access doesn't reach any ad account yet. Add the account to Sigmere's system user in Business Manager.</p>
+              ) : null}
+            </>
+          )}
+        </Card>
+
+        <Locked title="Business Profile, Search Console, Clarity" unlock="Later phases." />
       </div>
       <Card title="Change log" source="Every connection and ad-account change, newest first" className="mt-4">
         {changes?.length ? (
