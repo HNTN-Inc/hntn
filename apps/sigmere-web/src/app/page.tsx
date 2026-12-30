@@ -88,8 +88,8 @@ const PRO: [string, boolean?][] = [
 ];
 const PLANS = [
   { id: "free", name: "Free", price: "$0", per: "1 site, forever", items: ["Journey Map for every customer", "Where people leave", "Spam blocker", "Tracking check, weekly", "Website health", "Alerts", "30 days of history"], cta: "Get Sigmere free", href: `${APP}/signup` },
-  { id: "pro", name: "Pro", price: "[PRICE]", per: "per site, per month", items: ["Everything in Free", "Cost per customer", "Leaks in dollars", "Postal-area map", "Results back to Google Ads", "Fixes you approve, with undo", "13 months of history"], cta: "Start free, upgrade later", href: `${APP}/signup?plan=pro`, featured: true },
-  { id: "agencies", name: "Agency", price: "[PRICE]", per: "per client site, per month", items: ["Everything in Pro", "All clients in one login", "Your name, logo and tag domain", "Client links and reports", "Check prospects' sites", "API and webhooks"], cta: "Talk to us", href: "/contact?topic=agency" },
+  { id: "pro", name: "Pro", price: "Coming soon", per: "Priced per site. You see the price before you pay.", items: ["Everything in Free", "Cost per customer", "Leaks in dollars", "Postal-area map", "Results back to Google Ads", "Fixes you approve, with undo", "13 months of history"], cta: "Start free, upgrade later", href: `${APP}/signup?plan=pro`, featured: true },
+  { id: "agencies", name: "Agency", price: "Coming soon", per: "Priced per client site. Ask us about early access.", items: ["Everything in Pro", "All clients in one login", "Your name, logo and tag domain", "Client links and reports", "Check prospects' sites", "API and webhooks"], cta: "Talk to us", href: "/contact?topic=agency" },
 ];
 
 export default function Home() {
